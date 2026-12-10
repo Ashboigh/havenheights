@@ -35,7 +35,10 @@
   property tests added; utility coverage 100% (statements/branches/functions/lines).
 
 ## Frontend foundation
-- [ ] P0-40 (M) Design system in `packages/ui`: tokens, typography, buttons, forms, tables, modals, toasts, empty and loading states; light theme first. *AC: Storybook or equivalent catalogue.*
+- [x] P0-40 (M) Design system in `packages/ui`: tokens, typography, buttons, forms, tables, modals, toasts, empty and loading states; light theme first. *AC: Storybook or equivalent catalogue.*
+- P0-40: `packages/ui` exports light-theme tokens/styles (`styles.css`) and primitives
+  (Button, typography, Field/Input/Select/Textarea/Checkbox, DataTable, Modal, Toasts,
+  EmptyState/LoadingState/Skeleton). Staff app includes `/catalogue` as the equivalent catalogue.
 - [ ] P0-41 (M) Staff app shell: login with 2FA, role-aware navigation, property switcher, PWA manifest. *AC: Lighthouse PWA and accessibility checks pass.*
 - [ ] P0-42 (S) Guest site shell: layout, SEO basics, i18n scaffolding. *AC: deployed to staging.*
 
