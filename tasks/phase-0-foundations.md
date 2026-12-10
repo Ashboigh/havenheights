@@ -29,7 +29,10 @@
 - P0-35: Global `HttpErrorFilter` returns docs/08 error envelope with `correlation_id`;
   `CorrelationIdMiddleware` propagates/sets `x-correlation-id`; structured JSON request/error logs.
   Added `/v1/health`, `/v1/health/live`, `/v1/health/ready` (DB readiness check).
-- [ ] P0-36 (S) Money and date utilities in `packages/shared` (minor units, rounding, half-open ranges, timezone helpers) with property-based tests. *AC: 100 percent coverage of utilities.*
+- [x] P0-36 (S) Money and date utilities in `packages/shared` (minor units, rounding, half-open ranges, timezone helpers) with property-based tests. *AC: 100 percent coverage of utilities.*
+- P0-36: `packages/shared` money (minor units, banker's rounding, allocation/format) and date
+  utilities (ISO dates, half-open `[check_in, check_out)` ranges, timezone helpers). fast-check
+  property tests added; utility coverage 100% (statements/branches/functions/lines).
 
 ## Frontend foundation
 - [ ] P0-40 (M) Design system in `packages/ui`: tokens, typography, buttons, forms, tables, modals, toasts, empty and loading states; light theme first. *AC: Storybook or equivalent catalogue.*
