@@ -24,7 +24,7 @@
 - [x] P0-31 (M) Staff 2FA (TOTP) enrol and verify; recovery codes. *AC: staff cannot access API without 2FA when enforced.*
 - [x] P0-32 (L) RBAC: roles, permissions strings, scoped assignments, `@RequirePermission` guard, property-scope filtering helper. *AC: permission tests for each seeded role.*
 - [x] P0-33 (M) Audit service and decorator; outbox service and relay worker with BullMQ. *AC: state-changing test endpoint writes audit and outbox rows atomically.*
-- [ ] P0-34 (S) Idempotency interceptor using `idempotency_keys`. *AC: replay returns stored response; mismatched body returns 422.*
+- [x] P0-34 (S) Idempotency interceptor using `idempotency_keys`. *AC: replay returns stored response; mismatched body returns 422.*
 - [ ] P0-35 (S) Error format, correlation IDs, structured logging, health endpoints. *AC: all errors match `docs/08` format.*
 - [ ] P0-36 (S) Money and date utilities in `packages/shared` (minor units, rounding, half-open ranges, timezone helpers) with property-based tests. *AC: 100 percent coverage of utilities.*
 
@@ -48,3 +48,4 @@
 - P0-31: Staff TOTP enrol/confirm/verify endpoints issue encrypted secrets (AES-256-GCM) and single-use SHA-256 recovery codes. Migration 0003 stores confirmation and sessions.two_factor_verified_at; when AUTH_2FA_ENFORCE=true the JWT guard blocks protected API routes until the session is 2FA-verified (enrol/confirm/verify/me remain allowed).
 - P0-32: RbacService resolves tenant role assignments (all/company/property scopes). @RequirePermission + PermissionsGuard enforce permissions and attach access; propertyScopeFor() returns all/company/property/none for filtering. Integration tests cover every seeded role.
 - P0-33: AuditService.record and OutboxService.enqueue write in the caller's DB transaction; AuditAction decorator/interceptor records standalone audits. OutboxRelayService polls unpublished outbox rows and publishes to BullMQ (Redis) using the privileged outbox DB connection. Integration test proves a state-changing endpoint writes audit+outbox atomically and rolls back on failure.
+- P0-34: @Idempotent() + IdempotencyInterceptor store responses in idempotency_keys (per tenant). Same key+body replays the stored response; different body returns 422 IDEMPOTENCY_MISMATCH; in-progress duplicates return 409.
