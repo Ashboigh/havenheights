@@ -40,6 +40,9 @@
   (Button, typography, Field/Input/Select/Textarea/Checkbox, DataTable, Modal, Toasts,
   EmptyState/LoadingState/Skeleton). Staff app includes `/catalogue` as the equivalent catalogue.
 - [ ] P0-41 (M) Staff app shell: login with 2FA, role-aware navigation, property switcher, PWA manifest. *AC: Lighthouse PWA and accessibility checks pass.*
+- P0-41 (in progress): staff login + 2FA verify flow, role-aware nav (permissions from `/v1/auth/me`),
+  property switcher UI (persisted), PWA manifest/icons + service worker, CORS config added.
+  CI green; Lighthouse PWA/a11y checks not run in this environment (needs manual/staging verification).
 - [ ] P0-42 (S) Guest site shell: layout, SEO basics, i18n scaffolding. *AC: deployed to staging.*
 
 ## Infrastructure
