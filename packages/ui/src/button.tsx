@@ -1,10 +1,28 @@
 import type { ButtonHTMLAttributes } from 'react';
 
-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+export type ButtonSize = 'md' | 'sm';
 
-/** Placeholder primitive; the full design system lands in P0-40. */
-export function Button({ className, type = 'button', ...props }: ButtonProps) {
-  const classes = ['sh-button', className].filter(Boolean).join(' ');
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+}
+
+export function Button({
+  className,
+  type = 'button',
+  variant = 'primary',
+  size = 'md',
+  ...props
+}: ButtonProps) {
+  const classes = [
+    'sh-button',
+    variant !== 'primary' ? `sh-button--${variant}` : '',
+    size !== 'md' ? `sh-button--${size}` : '',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return <button className={classes} type={type} {...props} />;
 }
