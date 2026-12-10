@@ -14,6 +14,7 @@ const validEnv = {
   PAYSTACK_SECRET_KEY: 'sk_test_mock',
   SMS_BASE_URL: 'http://localhost:4001',
   SMS_SENDER_ID: 'Stayhub',
+  JWT_SECRET: 'local-development-secret-at-least-32-chars',
 };
 
 describe('loadConfig', () => {
@@ -32,12 +33,25 @@ describe('loadConfig', () => {
       PAYSTACK_BASE_URL: validEnv.PAYSTACK_BASE_URL,
       PAYSTACK_SECRET_KEY: validEnv.PAYSTACK_SECRET_KEY,
       SMS_BASE_URL: validEnv.SMS_BASE_URL,
+      JWT_SECRET: validEnv.JWT_SECRET,
     });
 
     expect(config.NODE_ENV).toBe('development');
     expect(config.PORT).toBe(3001);
     expect(config.SMTP_PORT).toBe(1025);
     expect(config.SMS_SENDER_ID).toBe('Stayhub');
+    expect(config.ACCESS_TOKEN_TTL_SECONDS).toBe(900);
+    expect(config.REFRESH_TOKEN_TTL_SECONDS).toBe(2_592_000);
+    expect(config.AUTH_SIGNUP_ENABLED).toBe(false);
+  });
+
+  it('parses auth toggles and rejects a short JWT secret', () => {
+    const config = loadConfig({ ...validEnv, AUTH_SIGNUP_ENABLED: 'true' });
+    expect(config.AUTH_SIGNUP_ENABLED).toBe(true);
+
+    expect(() => loadConfig({ ...validEnv, JWT_SECRET: 'too-short' })).toThrowError(
+      /JWT_SECRET must be at least 32 characters/,
+    );
   });
 
   it('refuses to boot without required provider config', () => {

@@ -32,6 +32,20 @@ export const envSchema = z.object({
 
   SMS_BASE_URL: z.url(),
   SMS_SENDER_ID: z.string().min(1).max(11).default('Stayhub'),
+
+  // Auth (P0-30). The secret must be long enough to make HS256 meaningful; a
+  // production deployment injects it from the secrets manager.
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  JWT_ISSUER: z.string().min(1).default('stayhub'),
+  JWT_AUDIENCE: z.string().min(1).default('stayhub-api'),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+  REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(3600).default(2_592_000),
+  // Staff self-signup is disabled by default; enable it explicitly for local
+  // development or a controlled bootstrap window.
+  AUTH_SIGNUP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
 });
 
 export type AppConfig = z.infer<typeof envSchema>;

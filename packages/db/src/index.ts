@@ -10,6 +10,10 @@
 
 export { createDbClient, withTenant } from './client';
 export type { DbTransaction, PrismaClient } from './client';
+export { ensureAppRole } from './bootstrap';
+export { loadMigrations, migrate } from './migrate';
+export type { MigrateOptions } from './migrate';
+export { loadRootEnv } from './load-env';
 export { hashPassword, verifyPassword } from './password';
 export { resolveSeedConfig, seed } from './seed';
 export type { SeedOptions, SeedResult } from './seed';

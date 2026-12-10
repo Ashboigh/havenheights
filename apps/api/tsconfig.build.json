@@ -5,7 +5,8 @@
     "outDir": "dist",
     "rootDir": "src",
     "declaration": false,
-    "sourceMap": true
+    "sourceMap": true,
+    "paths": {}
   },
   "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"]
 }
