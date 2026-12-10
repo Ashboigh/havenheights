@@ -24,15 +24,16 @@ model Tenant {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  companies      Company[]
-  users          User[]
-  roles          Role[]
+  companies       Company[]
+  users           User[]
+  roles           Role[]
   roleAssignments RoleAssignment[]
-  sessions       Session[]
-  auditLogs      AuditLog[]
-  outboxEvents   OutboxEvent[]
+  sessions        Session[]
+  auditLogs       AuditLog[]
+  outboxEvents    OutboxEvent[]
   idempotencyKeys IdempotencyKey[]
-  settings       Setting[]
+  settings        Setting[]
+  recoveryCodes   UserRecoveryCode[]
 
   @@map("tenants")
 }
@@ -54,22 +55,24 @@ model Company {
 }
 
 model User {
-  id            String    @id @default(uuid(7)) @db.Uuid
-  tenantId      String    @map("tenant_id") @db.Uuid
-  email         String?   @db.Citext
-  phone         String?
-  name          String
-  passwordHash  String?   @map("password_hash")
-  kind          String
-  status        String    @default("active")
-  totpSecretEnc Bytes?    @map("totp_secret_enc")
-  lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz(6)
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id               String    @id @default(uuid(7)) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  email            String?   @db.Citext
+  phone            String?
+  name             String
+  passwordHash     String?   @map("password_hash")
+  kind             String
+  status           String    @default("active")
+  totpSecretEnc    Bytes?    @map("totp_secret_enc")
+  totpConfirmedAt  DateTime? @map("totp_confirmed_at") @db.Timestamptz(6)
+  lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant          Tenant           @relation(fields: [tenantId], references: [id])
+  tenant          Tenant             @relation(fields: [tenantId], references: [id])
   roleAssignments RoleAssignment[]
   sessions        Session[]
+  recoveryCodes   UserRecoveryCode[]
 
   @@unique([tenantId, email])
   @@unique([tenantId, phone])
@@ -114,21 +117,38 @@ model RoleAssignment {
 }
 
 model Session {
-  id          String    @id @default(uuid(7)) @db.Uuid
-  tenantId    String    @map("tenant_id") @db.Uuid
-  userId      String    @map("user_id") @db.Uuid
-  refreshHash String    @unique @map("refresh_hash")
-  userAgent   String?   @map("user_agent")
-  ip          String?   @db.Inet
-  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
-  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  tenantId              String    @map("tenant_id") @db.Uuid
+  userId                String    @map("user_id") @db.Uuid
+  refreshHash           String    @unique @map("refresh_hash")
+  userAgent             String?   @map("user_agent")
+  ip                    String?   @db.Inet
+  expiresAt             DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt             DateTime? @map("revoked_at") @db.Timestamptz(6)
+  twoFactorVerifiedAt   DateTime? @map("two_factor_verified_at") @db.Timestamptz(6)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
   user   User   @relation(fields: [userId], references: [id])
 
   @@index([userId])
   @@map("sessions")
+}
+
+model UserRecoveryCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, userId])
+  @@index([userId])
+  @@map("user_recovery_codes")
 }
 
 model AuditLog {

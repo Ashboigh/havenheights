@@ -12,6 +12,7 @@ export interface AuthContext {
   userId: string;
   tenantId: string;
   sessionId: string;
+  twoFactorVerified: boolean;
 }
 
 /** Minimal request shape we need; avoids depending on Express types directly. */

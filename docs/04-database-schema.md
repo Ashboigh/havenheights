@@ -50,7 +50,7 @@ CREATE TABLE unit_photos (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, unit_id 
 CREATE TABLE users (
   id uuid PRIMARY KEY, tenant_id uuid NOT NULL, email citext, phone text, name text NOT NULL,
   password_hash text, kind text NOT NULL CHECK (kind IN ('staff','guest','api')),
-  status text NOT NULL DEFAULT 'active', totp_secret_enc bytea, last_login_at timestamptz,
+  status text NOT NULL DEFAULT 'active', totp_secret_enc bytea, totp_confirmed_at timestamptz, last_login_at timestamptz,
   created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), UNIQUE (tenant_id, email), UNIQUE (tenant_id, phone));
 CREATE TABLE roles (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, name text NOT NULL,
   permissions text[] NOT NULL, max_refund_minor bigint, max_discount_pct numeric(5,2),
@@ -62,7 +62,10 @@ CREATE TABLE role_assignments (
   CHECK ((scope_type = 'all') = (scope_id IS NULL)));
 CREATE TABLE sessions (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, user_id uuid NOT NULL,
   refresh_hash text NOT NULL UNIQUE, user_agent text, ip inet, expires_at timestamptz NOT NULL, revoked_at timestamptz,
-  created_at timestamptz DEFAULT now());
+  two_factor_verified_at timestamptz, created_at timestamptz DEFAULT now());
+CREATE TABLE user_recovery_codes (
+  id uuid PRIMARY KEY, tenant_id uuid NOT NULL, user_id uuid NOT NULL REFERENCES users(id),
+  code_hash text NOT NULL, used_at timestamptz, created_at timestamptz DEFAULT now());
 ```
 
 ## Inventory (the critical table)

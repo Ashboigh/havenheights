@@ -96,7 +96,7 @@ describe('migrations', () => {
       connectionString: testConnectionString,
       migrationsDir,
     });
-    expect(status.applied.map((migration) => migration.version)).toEqual(['0001', '0002']);
+    expect(status.applied.map((migration) => migration.version)).toEqual(['0001', '0002', '0003']);
     expect(status.pending).toEqual([]);
   }, 30_000);
 
@@ -117,6 +117,7 @@ describe('migrations', () => {
           'roles',
           'role_assignments',
           'sessions',
+          'user_recovery_codes',
           'audit_logs',
           'outbox',
           'idempotency_keys',

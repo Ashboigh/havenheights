@@ -15,6 +15,7 @@ const validEnv = {
   SMS_BASE_URL: 'http://localhost:4001',
   SMS_SENDER_ID: 'Stayhub',
   JWT_SECRET: 'local-development-secret-at-least-32-chars',
+  DATA_ENCRYPTION_KEY: 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=',
 };
 
 describe('loadConfig', () => {
@@ -34,6 +35,7 @@ describe('loadConfig', () => {
       PAYSTACK_SECRET_KEY: validEnv.PAYSTACK_SECRET_KEY,
       SMS_BASE_URL: validEnv.SMS_BASE_URL,
       JWT_SECRET: validEnv.JWT_SECRET,
+      DATA_ENCRYPTION_KEY: validEnv.DATA_ENCRYPTION_KEY,
     });
 
     expect(config.NODE_ENV).toBe('development');
@@ -43,14 +45,24 @@ describe('loadConfig', () => {
     expect(config.ACCESS_TOKEN_TTL_SECONDS).toBe(900);
     expect(config.REFRESH_TOKEN_TTL_SECONDS).toBe(2_592_000);
     expect(config.AUTH_SIGNUP_ENABLED).toBe(false);
+    expect(config.AUTH_2FA_ENFORCE).toBe(false);
+    expect(config.dataEncryptionKey).toHaveLength(32);
   });
 
-  it('parses auth toggles and rejects a short JWT secret', () => {
-    const config = loadConfig({ ...validEnv, AUTH_SIGNUP_ENABLED: 'true' });
+  it('parses auth toggles and rejects invalid secrets/keys', () => {
+    const config = loadConfig({
+      ...validEnv,
+      AUTH_SIGNUP_ENABLED: 'true',
+      AUTH_2FA_ENFORCE: 'true',
+    });
     expect(config.AUTH_SIGNUP_ENABLED).toBe(true);
+    expect(config.AUTH_2FA_ENFORCE).toBe(true);
 
     expect(() => loadConfig({ ...validEnv, JWT_SECRET: 'too-short' })).toThrowError(
       /JWT_SECRET must be at least 32 characters/,
+    );
+    expect(() => loadConfig({ ...validEnv, DATA_ENCRYPTION_KEY: 'too-short' })).toThrowError(
+      /must decode to 32 bytes/,
     );
   });
 

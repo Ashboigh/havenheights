@@ -33,6 +33,8 @@ export async function ensureAppRole(options: EnsureAppRoleOptions): Promise<void
   await client.connect();
 
   try {
+    // Serialize bootstrap across processes/tests on the same cluster.
+    await client.query("SELECT pg_advisory_lock(hashtext('stayhub:bootstrap_app_role'))");
     const { rows } = await client.query<{ exists: boolean }>(
       'SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1) AS exists',
       [role],
@@ -58,6 +60,9 @@ export async function ensureAppRole(options: EnsureAppRoleOptions): Promise<void
     await client.query(`ALTER ROLE ${identifier} NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`);
     log(`role ${role} ready`);
   } finally {
+    await client
+      .query("SELECT pg_advisory_unlock(hashtext('stayhub:bootstrap_app_role'))")
+      .catch(() => undefined);
     await client.end();
   }
 }

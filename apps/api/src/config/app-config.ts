@@ -46,9 +46,21 @@ export const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+
+  // P0-31: when true, staff sessions must satisfy 2FA before accessing the API.
+  AUTH_2FA_ENFORCE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+
+  // 32-byte key for field-level encryption (AES-256-GCM), base64 or hex.
+  // Production injects this from the secrets manager / KMS-derived key.
+  DATA_ENCRYPTION_KEY: z.string().min(1, 'DATA_ENCRYPTION_KEY is required'),
 });
 
-export type AppConfig = z.infer<typeof envSchema>;
+export type AppConfig = z.infer<typeof envSchema> & {
+  dataEncryptionKey: Buffer;
+};
 
 export class ConfigError extends Error {
   constructor(message: string) {
@@ -68,5 +80,42 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new ConfigError(`Invalid environment configuration:\n${details}`);
   }
 
-  return result.data;
+  const dataEncryptionKey = parseKey(result.data.DATA_ENCRYPTION_KEY);
+  if (dataEncryptionKey.length !== 32) {
+    throw new ConfigError(
+      'Invalid environment configuration:\n  - DATA_ENCRYPTION_KEY: must decode to 32 bytes',
+    );
+  }
+
+  return { ...result.data, dataEncryptionKey };
+}
+
+function parseKey(value: string): Buffer {
+  const trimmed = value.trim();
+
+  if (/^[0-9a-f]{64}$/i.test(trimmed)) {
+    return Buffer.from(trimmed, 'hex');
+  }
+
+  const base64 = Buffer.from(trimmed, 'base64');
+  // Accept base64 values that encode exactly 32 bytes.
+  if (
+    base64.length === 32 &&
+    base64.toString('base64').replace(/=+$/, '') === trimmed.replace(/=+$/, '')
+  ) {
+    return base64;
+  }
+
+  // Fall back: allow raw 32-char string only when explicitly 32 bytes UTF-8.
+  const utf8 = Buffer.from(trimmed, 'utf8');
+  if (utf8.length === 32) {
+    return utf8;
+  }
+
+  // If it was base64-ish but a different length, report by decoded length.
+  if (base64.length > 0 && /^[A-Za-z0-9+/]+=*$/.test(trimmed)) {
+    return base64;
+  }
+
+  return utf8;
 }

@@ -1,6 +1,7 @@
 import { isIP } from 'node:net';
 
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Inject,
@@ -27,6 +28,7 @@ import type {
   RequestMeta,
   SessionSummary,
 } from './auth.types';
+import { decryptSecret, encryptSecret, hashRecoveryCode } from './crypto';
 import {
   formatRefreshToken,
   generateRefreshSecret,
@@ -34,18 +36,21 @@ import {
   parseRefreshToken,
   refreshHashesMatch,
 } from './refresh-token';
-import type { LoginInput, SignupInput } from './auth.schemas';
+import type { LoginInput, SignupInput, TwoFactorVerifyInput } from './auth.schemas';
+import { generateRecoveryCodes, generateTotpSecret, verifyTotpCode } from './totp';
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS DI uses this class at runtime.
 import { TokenService } from './token.service';
 
 /**
- * Staff authentication (P0-30).
+ * Staff authentication (P0-30) and 2FA (P0-31).
  *
  * - Argon2id password hashes (docs/09).
  * - 15-minute JWT access tokens; refresh tokens are opaque, stored hashed and
  *   rotated on every use.
  * - Presenting a previously rotated refresh token revokes the whole session
  *   (reuse detection).
+ * - TOTP secrets are encrypted at rest (AES-256-GCM); recovery codes are stored
+ *   as SHA-256 hashes and are single-use.
  * - Every query runs through `withTenant()`, so RLS also isolates auth rows.
  */
 
@@ -58,7 +63,12 @@ const USER_SELECT = {
   status: true,
 };
 
-const LOGIN_USER_SELECT = { ...USER_SELECT, passwordHash: true };
+const LOGIN_USER_SELECT = {
+  ...USER_SELECT,
+  passwordHash: true,
+  totpSecretEnc: true,
+  totpConfirmedAt: true,
+};
 
 // Always run Argon2 on login, even for an unknown email, so response time does
 // not reveal whether an account exists. This hash is for a random placeholder.
@@ -71,7 +81,11 @@ type AuditAction =
   | 'auth.refresh'
   | 'auth.refresh_reuse'
   | 'auth.logout'
-  | 'auth.session_revoked';
+  | 'auth.session_revoked'
+  | 'auth.2fa_enrolled'
+  | 'auth.2fa_confirmed'
+  | 'auth.2fa_verified'
+  | 'auth.2fa_recovery_code_used';
 
 interface AuditInput {
   tenantId: string;
@@ -95,6 +109,23 @@ type RefreshOutcome =
       refreshExpiresAt: Date;
       user: PublicUser;
     };
+
+export interface TwoFactorStatus {
+  enrolled: boolean;
+  enforced: boolean;
+  verified: boolean;
+}
+
+export interface TwoFactorEnrollResult {
+  otpauthUrl: string;
+  secret: string;
+  issuer: string;
+}
+
+export interface TwoFactorConfirmResult {
+  recoveryCodes: string[];
+  status: TwoFactorStatus;
+}
 
 @Injectable()
 export class AuthService {
@@ -121,6 +152,7 @@ export class AuthService {
     const secret = generateRefreshSecret();
     const refreshHash = hashRefreshSecret(secret);
     const refreshExpiresAt = this.refreshExpiry();
+    const twoFactorVerifiedAt = this.config.AUTH_2FA_ENFORCE ? null : new Date();
 
     let created: { user: PublicUser; sessionId: string } | null;
     try {
@@ -167,6 +199,7 @@ export class AuthService {
             userAgent: meta.userAgent,
             ip: actorIp,
             expiresAt: refreshExpiresAt,
+            twoFactorVerifiedAt,
           },
           select: { id: true },
         });
@@ -239,6 +272,8 @@ export class AuthService {
     const secret = generateRefreshSecret();
     const refreshHash = hashRefreshSecret(secret);
     const refreshExpiresAt = this.refreshExpiry();
+    const needsTwoFactor = user.totpConfirmedAt !== null || this.config.AUTH_2FA_ENFORCE;
+    const twoFactorVerifiedAt = needsTwoFactor ? null : new Date();
 
     const sessionId = await withTenant(this.db, tenantId, async (tx) => {
       const session = await tx.session.create({
@@ -249,6 +284,7 @@ export class AuthService {
           userAgent: meta.userAgent,
           ip: actorIp,
           expiresAt: refreshExpiresAt,
+          twoFactorVerifiedAt,
         },
         select: { id: true },
       });
@@ -266,6 +302,7 @@ export class AuthService {
         action: 'auth.login',
         entity: 'user',
         entityId: user.id,
+        after: { twoFactorRequired: needsTwoFactor },
       });
 
       return session.id;
@@ -457,7 +494,9 @@ export class AuthService {
     });
   }
 
-  async me(auth: AuthContext): Promise<{ user: PublicUser; session: SessionSummary }> {
+  async me(
+    auth: AuthContext,
+  ): Promise<{ user: PublicUser; session: SessionSummary; twoFactor: TwoFactorStatus }> {
     const result = await withTenant(this.db, auth.tenantId, (tx) =>
       tx.session.findFirst({
         where: { tenantId: auth.tenantId, id: auth.sessionId, userId: auth.userId },
@@ -467,7 +506,8 @@ export class AuthService {
           ip: true,
           createdAt: true,
           expiresAt: true,
-          user: { select: USER_SELECT },
+          twoFactorVerifiedAt: true,
+          user: { select: { ...USER_SELECT, totpConfirmedAt: true } },
         },
       }),
     );
@@ -480,7 +520,7 @@ export class AuthService {
     }
 
     return {
-      user: result.user,
+      user: toPublicUser(result.user),
       session: {
         id: result.id,
         userAgent: result.userAgent,
@@ -488,6 +528,11 @@ export class AuthService {
         createdAt: result.createdAt,
         expiresAt: result.expiresAt,
         current: true,
+      },
+      twoFactor: {
+        enrolled: result.user.totpConfirmedAt !== null,
+        enforced: this.config.AUTH_2FA_ENFORCE,
+        verified: result.twoFactorVerifiedAt !== null,
       },
     };
   }
@@ -551,6 +596,247 @@ export class AuthService {
         message: 'That session does not exist or has already been revoked.',
       });
     }
+  }
+
+  async getTwoFactorStatus(auth: AuthContext): Promise<TwoFactorStatus> {
+    const result = await withTenant(this.db, auth.tenantId, (tx) =>
+      tx.session.findFirst({
+        where: { tenantId: auth.tenantId, id: auth.sessionId, userId: auth.userId },
+        select: {
+          twoFactorVerifiedAt: true,
+          user: { select: { totpConfirmedAt: true } },
+        },
+      }),
+    );
+
+    if (!result) {
+      throw unauthenticated();
+    }
+
+    return {
+      enrolled: result.user.totpConfirmedAt !== null,
+      enforced: this.config.AUTH_2FA_ENFORCE,
+      verified: result.twoFactorVerifiedAt !== null,
+    };
+  }
+
+  async enrollTwoFactor(auth: AuthContext): Promise<TwoFactorEnrollResult> {
+    const user = await withTenant(this.db, auth.tenantId, (tx) =>
+      tx.user.findFirst({
+        where: { id: auth.userId, tenantId: auth.tenantId, kind: 'staff', status: 'active' },
+        select: { id: true, email: true, totpConfirmedAt: true },
+      }),
+    );
+
+    if (!user) {
+      throw unauthenticated();
+    }
+
+    if (user.totpConfirmedAt) {
+      throw new ConflictException({
+        code: 'TWO_FACTOR_ALREADY_ENROLLED',
+        message: 'Two-factor authentication is already enrolled for this account.',
+      });
+    }
+
+    const accountName = user.email ?? user.id;
+    const totp = generateTotpSecret(accountName, this.config.JWT_ISSUER);
+    const encrypted = encryptSecret(totp.secret, this.config.dataEncryptionKey);
+
+    await withTenant(this.db, auth.tenantId, async (tx) => {
+      await tx.user.update({
+        where: { id: auth.userId },
+        data: { totpSecretEnc: new Uint8Array(encrypted), totpConfirmedAt: null },
+      });
+
+      await this.audit(tx, {
+        tenantId: auth.tenantId,
+        actorId: auth.userId,
+        actorIp: null,
+        action: 'auth.2fa_enrolled',
+        entity: 'user',
+        entityId: auth.userId,
+      });
+    });
+
+    return {
+      otpauthUrl: totp.otpauthUrl,
+      secret: totp.base32,
+      issuer: this.config.JWT_ISSUER,
+    };
+  }
+
+  async confirmTwoFactor(auth: AuthContext, code: string): Promise<TwoFactorConfirmResult> {
+    const recoveryCodes = generateRecoveryCodes(8);
+    const recoveryHashes = recoveryCodes.map(hashRecoveryCode);
+    const now = new Date();
+
+    await withTenant(this.db, auth.tenantId, async (tx) => {
+      const user = await tx.user.findFirst({
+        where: { id: auth.userId, tenantId: auth.tenantId, kind: 'staff', status: 'active' },
+        select: { id: true, totpSecretEnc: true, totpConfirmedAt: true },
+      });
+
+      if (!user || !user.totpSecretEnc) {
+        throw new BadRequestException({
+          code: 'TWO_FACTOR_NOT_ENROLLED',
+          message: 'Start 2FA enrolment before confirming a code.',
+        });
+      }
+
+      if (user.totpConfirmedAt) {
+        throw new ConflictException({
+          code: 'TWO_FACTOR_ALREADY_ENROLLED',
+          message: 'Two-factor authentication is already enrolled for this account.',
+        });
+      }
+
+      const secret = decryptSecret(user.totpSecretEnc, this.config.dataEncryptionKey);
+      if (!verifyTotpCode(secret, code)) {
+        throw new BadRequestException({
+          code: 'TWO_FACTOR_CODE_INVALID',
+          message: 'The verification code is invalid.',
+        });
+      }
+
+      await tx.user.update({
+        where: { id: auth.userId },
+        data: { totpConfirmedAt: now },
+      });
+
+      // Replace any previous unused recovery codes for a clean slate.
+      await tx.userRecoveryCode.deleteMany({
+        where: { tenantId: auth.tenantId, userId: auth.userId },
+      });
+      await tx.userRecoveryCode.createMany({
+        data: recoveryHashes.map((codeHash) => ({
+          tenantId: auth.tenantId,
+          userId: auth.userId,
+          codeHash,
+        })),
+      });
+
+      // Confirming 2FA proves possession; mark this session verified.
+      await tx.session.updateMany({
+        where: { id: auth.sessionId, tenantId: auth.tenantId, userId: auth.userId },
+        data: { twoFactorVerifiedAt: now },
+      });
+
+      await this.audit(tx, {
+        tenantId: auth.tenantId,
+        actorId: auth.userId,
+        actorIp: null,
+        action: 'auth.2fa_confirmed',
+        entity: 'user',
+        entityId: auth.userId,
+      });
+    });
+
+    return {
+      recoveryCodes,
+      status: { enrolled: true, enforced: this.config.AUTH_2FA_ENFORCE, verified: true },
+    };
+  }
+
+  async verifyTwoFactor(auth: AuthContext, input: TwoFactorVerifyInput): Promise<TwoFactorStatus> {
+    const now = new Date();
+
+    await withTenant(this.db, auth.tenantId, async (tx) => {
+      const session = await tx.session.findFirst({
+        where: { id: auth.sessionId, tenantId: auth.tenantId, userId: auth.userId },
+        select: {
+          id: true,
+          revokedAt: true,
+          expiresAt: true,
+          twoFactorVerifiedAt: true,
+          user: {
+            select: {
+              id: true,
+              kind: true,
+              status: true,
+              totpSecretEnc: true,
+              totpConfirmedAt: true,
+            },
+          },
+        },
+      });
+
+      if (!session || session.revokedAt || session.expiresAt.getTime() <= now.getTime()) {
+        throw unauthenticated();
+      }
+      if (session.user.kind !== 'staff' || session.user.status !== 'active') {
+        throw unauthenticated();
+      }
+      if (session.twoFactorVerifiedAt) {
+        return { alreadyVerified: true as const };
+      }
+      if (!session.user.totpConfirmedAt || !session.user.totpSecretEnc) {
+        throw new BadRequestException({
+          code: 'TWO_FACTOR_NOT_ENROLLED',
+          message: 'Two-factor authentication is not enrolled for this account.',
+        });
+      }
+
+      if (input.method === 'recovery_code') {
+        const codeHash = hashRecoveryCode(input.code);
+        const consumed = await tx.userRecoveryCode.updateMany({
+          where: {
+            tenantId: auth.tenantId,
+            userId: auth.userId,
+            codeHash,
+            usedAt: null,
+          },
+          data: { usedAt: now },
+        });
+
+        if (consumed.count === 0) {
+          throw new BadRequestException({
+            code: 'TWO_FACTOR_CODE_INVALID',
+            message: 'The recovery code is invalid or has already been used.',
+          });
+        }
+
+        await this.audit(tx, {
+          tenantId: auth.tenantId,
+          actorId: auth.userId,
+          actorIp: null,
+          action: 'auth.2fa_recovery_code_used',
+          entity: 'session',
+          entityId: auth.sessionId,
+        });
+      } else {
+        const secret = decryptSecret(session.user.totpSecretEnc, this.config.dataEncryptionKey);
+        if (!verifyTotpCode(secret, input.code)) {
+          throw new BadRequestException({
+            code: 'TWO_FACTOR_CODE_INVALID',
+            message: 'The verification code is invalid.',
+          });
+        }
+      }
+
+      await tx.session.updateMany({
+        where: { id: auth.sessionId, tenantId: auth.tenantId, revokedAt: null },
+        data: { twoFactorVerifiedAt: now },
+      });
+
+      await this.audit(tx, {
+        tenantId: auth.tenantId,
+        actorId: auth.userId,
+        actorIp: null,
+        action: 'auth.2fa_verified',
+        entity: 'session',
+        entityId: auth.sessionId,
+        after: { method: input.method },
+      });
+
+      return { alreadyVerified: false as const };
+    });
+
+    return {
+      enrolled: true,
+      enforced: this.config.AUTH_2FA_ENFORCE,
+      verified: true,
+    };
   }
 
   private refreshExpiry(): Date {
@@ -621,6 +907,13 @@ function invalidCredentials(): UnauthorizedException {
   return new UnauthorizedException({
     code: 'INVALID_CREDENTIALS',
     message: 'Email or password is incorrect.',
+  });
+}
+
+function unauthenticated(): UnauthorizedException {
+  return new UnauthorizedException({
+    code: 'UNAUTHENTICATED',
+    message: 'Authentication is required.',
   });
 }
 

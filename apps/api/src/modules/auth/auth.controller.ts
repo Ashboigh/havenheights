@@ -25,18 +25,22 @@ import {
   RefreshSchema,
   SessionIdSchema,
   SignupSchema,
+  TwoFactorCodeSchema,
+  TwoFactorVerifySchema,
   type LoginInput,
   type RefreshInput,
   type SignupInput,
+  type TwoFactorCodeInput,
+  type TwoFactorVerifyInput,
 } from './auth.schemas';
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS DI uses this class at runtime.
-import { AuthService } from './auth.service';
+import { AuthService, type TwoFactorStatus } from './auth.service';
+import { AllowPendingTwoFactor } from './allow-pending-2fa.decorator';
 import { CurrentAuth } from './current-auth.decorator';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
 /**
- * Staff auth endpoints (P0-30). 2FA enrolment (P0-31) and permission checks
- * (P0-32) build on the session established here.
+ * Staff auth endpoints (P0-30) and 2FA (P0-31).
  */
 @Controller('auth')
 export class AuthController {
@@ -76,12 +80,14 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
+  @AllowPendingTwoFactor()
   async me(@CurrentAuth() auth: AuthContext): Promise<MeResponse> {
     const result = await this.auth.me(auth);
 
     return {
       user: serializeUser(result.user),
       session: serializeSession(result.session),
+      two_factor: serializeTwoFactor(result.twoFactor),
     };
   }
 
@@ -100,6 +106,50 @@ export class AuthController {
     @Param('id', new ZodValidationPipe(SessionIdSchema)) sessionId: string,
   ): Promise<void> {
     await this.auth.revokeSession(auth, sessionId);
+  }
+
+  @Get('2fa/status')
+  @UseGuards(JwtAuthGuard)
+  @AllowPendingTwoFactor()
+  async twoFactorStatus(@CurrentAuth() auth: AuthContext): Promise<TwoFactorStatusResponse> {
+    return serializeTwoFactor(await this.auth.getTwoFactorStatus(auth));
+  }
+
+  @Post('2fa/enroll')
+  @UseGuards(JwtAuthGuard)
+  @AllowPendingTwoFactor()
+  async enrollTwoFactor(@CurrentAuth() auth: AuthContext): Promise<TwoFactorEnrollResponse> {
+    const result = await this.auth.enrollTwoFactor(auth);
+    return {
+      otpauth_url: result.otpauthUrl,
+      secret: result.secret,
+      issuer: result.issuer,
+    };
+  }
+
+  @Post('2fa/confirm')
+  @UseGuards(JwtAuthGuard)
+  @AllowPendingTwoFactor()
+  async confirmTwoFactor(
+    @CurrentAuth() auth: AuthContext,
+    @Body(ZodBody(TwoFactorCodeSchema)) body: TwoFactorCodeInput,
+  ): Promise<TwoFactorConfirmResponse> {
+    const result = await this.auth.confirmTwoFactor(auth, body.code);
+    return {
+      recovery_codes: result.recoveryCodes,
+      two_factor: serializeTwoFactor(result.status),
+    };
+  }
+
+  @Post('2fa/verify')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  @AllowPendingTwoFactor()
+  async verifyTwoFactor(
+    @CurrentAuth() auth: AuthContext,
+    @Body(ZodBody(TwoFactorVerifySchema)) body: TwoFactorVerifyInput,
+  ): Promise<TwoFactorStatusResponse> {
+    return serializeTwoFactor(await this.auth.verifyTwoFactor(auth, body));
   }
 }
 
@@ -131,9 +181,27 @@ interface AuthResponse {
   user: UserResponse;
 }
 
+interface TwoFactorStatusResponse {
+  enrolled: boolean;
+  enforced: boolean;
+  verified: boolean;
+}
+
 interface MeResponse {
   user: UserResponse;
   session: SessionResponse;
+  two_factor: TwoFactorStatusResponse;
+}
+
+interface TwoFactorEnrollResponse {
+  otpauth_url: string;
+  secret: string;
+  issuer: string;
+}
+
+interface TwoFactorConfirmResponse {
+  recovery_codes: string[];
+  two_factor: TwoFactorStatusResponse;
 }
 
 function serialize(result: AuthResult): AuthResponse {
@@ -167,6 +235,14 @@ function serializeSession(session: SessionSummary): SessionResponse {
     created_at: session.createdAt.toISOString(),
     expires_at: session.expiresAt.toISOString(),
     current: session.current,
+  };
+}
+
+function serializeTwoFactor(status: TwoFactorStatus): TwoFactorStatusResponse {
+  return {
+    enrolled: status.enrolled,
+    enforced: status.enforced,
+    verified: status.verified,
   };
 }
 

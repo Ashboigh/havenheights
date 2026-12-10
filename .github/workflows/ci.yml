@@ -85,6 +85,8 @@ jobs:
       SMS_BASE_URL: http://localhost:4001
       JWT_SECRET: integration-test-secret-at-least-32-chars
       AUTH_SIGNUP_ENABLED: 'true'
+      AUTH_2FA_ENFORCE: 'false'
+      DATA_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4

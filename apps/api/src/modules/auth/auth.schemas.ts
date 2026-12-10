@@ -49,3 +49,20 @@ export type RefreshInput = z.infer<typeof RefreshSchema>;
 export const LogoutSchema = RefreshSchema;
 
 export const SessionIdSchema = z.uuid();
+
+export const TwoFactorCodeSchema = z
+  .object({
+    code: z.string().trim().min(6).max(32),
+  })
+  .transform((input) => ({ code: input.code }));
+
+export type TwoFactorCodeInput = z.infer<typeof TwoFactorCodeSchema>;
+
+export const TwoFactorVerifySchema = z
+  .object({
+    code: z.string().trim().min(6).max(32),
+    method: z.enum(['totp', 'recovery_code']).default('totp'),
+  })
+  .transform((input) => ({ code: input.code, method: input.method }));
+
+export type TwoFactorVerifyInput = z.infer<typeof TwoFactorVerifySchema>;

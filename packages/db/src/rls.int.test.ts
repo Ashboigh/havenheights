@@ -140,6 +140,7 @@ describe('tenant isolation (RLS)', () => {
       'sessions',
       'settings',
       'tenants',
+      'user_recovery_codes',
       'users',
     ]);
   });

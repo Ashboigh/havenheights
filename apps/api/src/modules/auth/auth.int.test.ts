@@ -63,6 +63,9 @@ function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     ACCESS_TOKEN_TTL_SECONDS: 900,
     REFRESH_TOKEN_TTL_SECONDS: 2_592_000,
     AUTH_SIGNUP_ENABLED: true,
+    AUTH_2FA_ENFORCE: false,
+    DATA_ENCRYPTION_KEY: 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=',
+    dataEncryptionKey: Buffer.from('0123456789abcdef0123456789abcdef'),
     ...overrides,
   };
 }
