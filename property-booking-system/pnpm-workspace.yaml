@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Binary dependencies that need their install scripts to run.
+minimumReleaseAgeExclude:
+  - '@types/node@26.6.12'
+
+allowBuilds:
+  esbuild: true
+  sharp: true

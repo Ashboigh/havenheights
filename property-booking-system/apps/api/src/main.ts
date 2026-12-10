@@ -1,0 +1,17 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+
+import { AppModule } from './app.module';
+
+async function bootstrap(): Promise<void> {
+  const app = await NestFactory.create(AppModule);
+  app.setGlobalPrefix('v1');
+  app.enableShutdownHooks();
+
+  const port = Number(process.env.PORT ?? 3001);
+  await app.listen(port);
+
+  console.log(`[api] listening on http://localhost:${port}/v1`);
+}
+
+void bootstrap();
