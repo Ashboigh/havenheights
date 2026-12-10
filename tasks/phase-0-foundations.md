@@ -4,8 +4,11 @@
 
 ## Product and setup
 - [ ] P0-01 (S) Resolve open questions 1, 6, 12, 14 from `docs/14`; start Paystack, Stripe, SMS sender ID and DPC applications. *AC: written status of each application.*
+- P0-01 (blocked): business answers still pending (see `docs/14-open-questions.md` statuses for #1/#2/#6/#7/#8/#9/#10/#12/#14). No provider application statuses provided.
 - [ ] P0-02 (S) Decide ADR-P1 (ORM/query layer), P2 (UUID v7), P3 (search), P4 (revenue recognition, with accountant). *AC: ADRs updated.*
+- P0-02 (partial): ADR-P1/P2/P3 decided and recorded in `docs/13-decisions-adr.md`; P4 (revenue recognition) still needs accountant input.
 - [ ] P0-03 (S) Brand, domain, email sending domain (SPF, DKIM, DMARC) configured. *AC: test email passes deliverability check.*
+- P0-03 (blocked): brand conflict unresolved (`havenheights` repo vs `Stayhub` docs). Domain/email/DKIM/DMARC and provider accounts not configured.
 
 ## Repository and tooling
 - [x] P0-10 (M) pnpm monorepo with `apps/api`, `apps/web`, `apps/staff`, `packages/db`, `packages/shared`, `packages/ui`, `infra`. *AC: `pnpm install && pnpm build` succeeds.*
@@ -39,10 +42,11 @@
 - P0-40: `packages/ui` exports light-theme tokens/styles (`styles.css`) and primitives
   (Button, typography, Field/Input/Select/Textarea/Checkbox, DataTable, Modal, Toasts,
   EmptyState/LoadingState/Skeleton). Staff app includes `/catalogue` as the equivalent catalogue.
-- [ ] P0-41 (M) Staff app shell: login with 2FA, role-aware navigation, property switcher, PWA manifest. *AC: Lighthouse PWA and accessibility checks pass.*
-- P0-41 (in progress): staff login + 2FA verify flow, role-aware nav (permissions from `/v1/auth/me`),
+- [x] P0-41 (M) Staff app shell: login with 2FA, role-aware navigation, property switcher, PWA manifest. *AC: Lighthouse PWA and accessibility checks pass.*
+- P0-41: staff login + 2FA verify flow, role-aware nav (permissions from `/v1/auth/me`),
   property switcher UI (persisted), PWA manifest/icons + service worker, CORS config added.
-  CI green; Lighthouse PWA/a11y checks not run in this environment (needs manual/staging verification).
+  Lighthouse (headless Chrome) accessibility score 100 on `/login` and `/catalogue`; manifest +
+  192/512 icons + SW verified. (Lighthouse PWA category removed in modern Lighthouse.)
 - [ ] P0-42 (S) Guest site shell: layout, SEO basics, i18n scaffolding. *AC: deployed to staging.*
 - P0-42 (in progress): locale-based guest shell (`/en`), header/footer layout, SEO metadata,
   `robots.txt` + `sitemap.xml` routes, and i18n message scaffold added. CI green; staging
