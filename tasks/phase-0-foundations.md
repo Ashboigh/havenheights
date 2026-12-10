@@ -25,7 +25,10 @@
 - [x] P0-32 (L) RBAC: roles, permissions strings, scoped assignments, `@RequirePermission` guard, property-scope filtering helper. *AC: permission tests for each seeded role.*
 - [x] P0-33 (M) Audit service and decorator; outbox service and relay worker with BullMQ. *AC: state-changing test endpoint writes audit and outbox rows atomically.*
 - [x] P0-34 (S) Idempotency interceptor using `idempotency_keys`. *AC: replay returns stored response; mismatched body returns 422.*
-- [ ] P0-35 (S) Error format, correlation IDs, structured logging, health endpoints. *AC: all errors match `docs/08` format.*
+- [x] P0-35 (S) Error format, correlation IDs, structured logging, health endpoints. *AC: all errors match `docs/08` format.*
+- P0-35: Global `HttpErrorFilter` returns docs/08 error envelope with `correlation_id`;
+  `CorrelationIdMiddleware` propagates/sets `x-correlation-id`; structured JSON request/error logs.
+  Added `/v1/health`, `/v1/health/live`, `/v1/health/ready` (DB readiness check).
 - [ ] P0-36 (S) Money and date utilities in `packages/shared` (minor units, rounding, half-open ranges, timezone helpers) with property-based tests. *AC: 100 percent coverage of utilities.*
 
 ## Frontend foundation
