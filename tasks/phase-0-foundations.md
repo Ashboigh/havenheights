@@ -8,11 +8,11 @@
 - [ ] P0-03 (S) Brand, domain, email sending domain (SPF, DKIM, DMARC) configured. *AC: test email passes deliverability check.*
 
 ## Repository and tooling
-- [ ] P0-10 (M) pnpm monorepo with `apps/api`, `apps/web`, `apps/staff`, `packages/db`, `packages/shared`, `packages/ui`, `infra`. *AC: `pnpm install && pnpm build` succeeds.*
-- [ ] P0-11 (S) TypeScript strict, ESLint with module-boundary rules, Prettier, commit hooks, conventional commits. *AC: lint fails on cross-module table access or forbidden imports.*
-- [ ] P0-12 (M) Docker Compose: Postgres 16, Redis, Mailhog, mock Paystack, mock SMS. *AC: `docker compose up` gives a working local stack.*
+- [x] P0-10 (M) pnpm monorepo with `apps/api`, `apps/web`, `apps/staff`, `packages/db`, `packages/shared`, `packages/ui`, `infra`. *AC: `pnpm install && pnpm build` succeeds.*
+- [x] P0-11 (S) TypeScript strict, ESLint with module-boundary rules, Prettier, commit hooks, conventional commits. *AC: lint fails on cross-module table access or forbidden imports.*
+- [x] P0-12 (M) Docker Compose: Postgres 16, Redis, Mailhog, mock Paystack, mock SMS. *AC: `docker compose up` gives a working local stack.*
 - [ ] P0-13 (M) GitHub Actions: lint, typecheck, unit, integration (service containers), dependency and secret scans. *AC: required checks on `main`.*
-- [ ] P0-14 (M) Config module with validated env vars; `.env.example`. *AC: app refuses to boot with invalid config.*
+- [x] P0-14 (M) Config module with validated env vars; `.env.example`. *AC: app refuses to boot with invalid config.*
 
 ## Database foundation
 - [ ] P0-20 (M) Migration tooling, base migration: extensions, tenants, companies, users, roles, role_assignments, sessions, audit_logs, outbox, idempotency_keys, settings. *AC: migrate up on empty DB; schema matches `docs/04`.*
@@ -38,3 +38,6 @@
 - [ ] P0-51 (M) Cloudflare DNS, WAF rules, TLS, origin lockdown. *AC: direct-to-origin requests blocked.*
 - [ ] P0-52 (M) Deploy pipeline to dev and staging with health-check rollback; migrations step. *AC: merge to `main` deploys to dev automatically.*
 - [ ] P0-53 (S) Sentry, OpenTelemetry, uptime probes, baseline dashboards and alerts. *AC: forced error appears in Sentry with correlation ID.*
+
+## Status notes
+- P0-13: workflow is green on `main` (quality, unit, integration, security). Required-check branch protection still needs enabling in GitHub repository settings. This repo uses SHA-256 object format, so workflows must use `actions/checkout@v7` or newer.
