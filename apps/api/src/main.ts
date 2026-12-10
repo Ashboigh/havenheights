@@ -5,6 +5,9 @@ import { NestFactory } from '@nestjs/core';
 import 'reflect-metadata';
 
 import { AppModule } from './app.module';
+import { CorrelationIdMiddleware } from './common/correlation-id.middleware';
+import { HttpErrorFilter } from './common/http-exception.filter';
+import { RequestLoggingInterceptor } from './common/request-logging.interceptor';
 import type { AppConfig } from './config/app-config';
 import { APP_CONFIG } from './config/app-config.module';
 
@@ -19,6 +22,11 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('v1');
   app.enableShutdownHooks();
+
+  const correlation = new CorrelationIdMiddleware();
+  app.use(correlation.use.bind(correlation));
+  app.useGlobalFilters(new HttpErrorFilter());
+  app.useGlobalInterceptors(new RequestLoggingInterceptor());
 
   const config = app.get<AppConfig>(APP_CONFIG);
   await app.listen(config.PORT);
