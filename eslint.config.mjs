@@ -29,6 +29,14 @@ export default tseslint.config(
   },
 
   {
+    // Local mock servers are intentionally CommonJS and dependency-free.
+    files: ['infra/mocks/**/*.js'],
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
+
+  {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
       globals: { ...globals.node, ...globals.browser },

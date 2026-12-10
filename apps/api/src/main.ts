@@ -1,17 +1,29 @@
-import 'reflect-metadata';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { NestFactory } from '@nestjs/core';
+import 'reflect-metadata';
 
 import { AppModule } from './app.module';
+import type { AppConfig } from './config/app-config';
+import { APP_CONFIG } from './config/app-config.module';
+
+// Local development convenience: load the repo-root .env when present. Real
+// environments inject variables; existing values are never overridden.
+const envFile = resolve(__dirname, '../../../.env');
+if (existsSync(envFile)) {
+  process.loadEnvFile(envFile);
+}
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('v1');
   app.enableShutdownHooks();
 
-  const port = Number(process.env.PORT ?? 3001);
-  await app.listen(port);
+  const config = app.get<AppConfig>(APP_CONFIG);
+  await app.listen(config.PORT);
 
-  console.log(`[api] listening on http://localhost:${port}/v1`);
+  console.log(`[api] listening on http://localhost:${config.PORT}/v1`);
 }
 
 void bootstrap();
