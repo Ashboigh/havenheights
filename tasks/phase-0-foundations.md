@@ -17,7 +17,7 @@
 ## Database foundation
 - [x] P0-20 (M) Migration tooling, base migration: extensions, tenants, companies, users, roles, role_assignments, sessions, audit_logs, outbox, idempotency_keys, settings. *AC: migrate up on empty DB; schema matches `docs/04`.*
 - [x] P0-21 (M) RLS helper: apply tenant policy to tables, non-owner app role, `SET LOCAL app.tenant_id` per transaction. *AC: test proves tenant A cannot read tenant B rows.*
-- [ ] P0-22 (S) Seed script: one tenant, one company, roles from `docs/09`, admin user. *AC: `pnpm db:seed` is idempotent.*
+- [x] P0-22 (S) Seed script: one tenant, one company, roles from `docs/09`, admin user. *AC: `pnpm db:seed` is idempotent.*
 
 ## Platform services
 - [ ] P0-30 (M) Auth: signup/login for staff, Argon2id, JWT access and rotating refresh tokens, session revocation. *AC: refresh reuse detection revokes the session.*
@@ -43,3 +43,4 @@
 - P0-13: workflow is green on `main` (quality, unit, integration, security). Required-check branch protection still needs enabling in GitHub repository settings. This repo uses SHA-256 object format, so workflows must use `actions/checkout@v7` or newer.
 - P0-20: `0001_base.sql` covers extensions and the tenancy/platform tables. The runner applies one transaction per migration, records SHA-256 checksums and takes an advisory lock, so edited or missing migrations fail closed. Integration tests create a throwaway database (the DB role needs `CREATEDB`). Prisma 7 uses the node-postgres adapter (ADR-014).
 - P0-21: `pnpm db:bootstrap` creates `stayhub_app` (NOSUPERUSER, NOBYPASSRLS); migrations, bootstrap and seed use `MIGRATION_DATABASE_URL`. `0002_rls.sql` adds `app.current_tenant_id()`/`app.enable_tenant_rls()` and policies on every Phase 0 table (`audit_logs` is append-only); `withTenant()` sets `app.tenant_id` per transaction. Integration tests prove isolation for reads, inserts, updates and deletes.
+- P0-22: `pnpm db:seed` creates the Stayhub tenant, company, 11 roles from docs/09 and an Argon2id-hashed Super Admin (`admin@stayhub.local`). Fixed ids and role upserts make reruns idempotent; the seed uses the owner connection and refuses production without `ALLOW_PRODUCTION_SEED=true`.
