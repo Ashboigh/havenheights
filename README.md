@@ -14,6 +14,7 @@ docker compose up -d
 cp .env.example .env          # PowerShell: Copy-Item .env.example .env
 pnpm db:bootstrap             # create the non-owner stayhub_app role (once per cluster)
 pnpm db:migrate               # forward-only SQL migrations
+pnpm db:seed                  # idempotent tenant, company, roles and admin
 pnpm dev                      # api :3001, web :3000, staff :3002
 ```
 

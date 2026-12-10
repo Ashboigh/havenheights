@@ -21,6 +21,7 @@
     "db:bootstrap": "pnpm --filter @stayhub/db bootstrap",
     "db:migrate": "pnpm --filter @stayhub/db migrate",
     "db:migrate:status": "pnpm --filter @stayhub/db migrate:status",
+    "db:seed": "pnpm --filter @stayhub/db seed",
     "prepare": "husky"
   },
   "lint-staged": {

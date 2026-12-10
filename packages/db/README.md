@@ -11,6 +11,9 @@ SQL migrations and the migration runner.
 | `migrations/` | Forward-only `NNNN_name.sql` migrations |
 | `src/migrate.ts` | Migration runner (`pnpm db:migrate`) |
 | `src/bootstrap.ts` | Creates the non-owner runtime role (`pnpm db:bootstrap`) |
+| `src/seed.ts` | Idempotent Phase 0 seed (`pnpm db:seed`) |
+| `src/seed-data.ts` | Roles, permissions and seed defaults |
+| `src/password.ts` | Argon2id hashing and verification |
 | `src/client.ts` | `createDbClient()` and `withTenant()` |
 | `src/generated/prisma/` | Generated Prisma client; gitignored, rebuilt by install/build |
 
@@ -23,6 +26,7 @@ Prisma 7 is Rust-free and connects through the node-postgres driver adapter
 pnpm db:bootstrap        # create/repair the stayhub_app role (once per cluster)
 pnpm db:migrate          # apply pending migrations as the owner role
 pnpm db:migrate:status   # show applied and pending migrations
+pnpm db:seed             # seed the tenant, company, roles and admin (idempotent)
 pnpm db:generate         # regenerate the Prisma client
 ```
 
@@ -54,6 +58,25 @@ also rejects malformed tenant IDs. Queries outside `withTenant` see no rows.
 Tenant creation and seeding are platform operations: use the owner connection
 (`MIGRATION_DATABASE_URL`) because a new tenant's row cannot satisfy its own
 policy yet.
+
+## Seed data
+
+`pnpm db:seed` creates one tenant, one company, the eleven roles from `docs/09`
+and a Super Admin user, then assigns that role to the admin with scope `all`.
+It is idempotent: fixed tenant/company/admin IDs mean reruns update the same
+rows, role upserts are keyed by `(tenant_id, name)`, and the admin password hash
+is only written when the user is created (or has no hash yet).
+
+Defaults: `Stayhub`, `Stayhub Ltd`, `admin@stayhub.local`, password
+`ChangeMe!123`. Override with `SEED_TENANT_ID`, `SEED_COMPANY_ID`,
+`SEED_ADMIN_ID`, `SEED_TENANT_NAME`, `SEED_COMPANY_LEGAL_NAME`,
+`SEED_ADMIN_EMAIL`, `SEED_ADMIN_NAME` and `SEED_ADMIN_PASSWORD` (minimum 12
+characters). The seed refuses production unless `ALLOW_PRODUCTION_SEED=true` is
+set explicitly.
+
+Passwords are hashed with Argon2id (19 MiB, 2 iterations, one lane). The seed
+must run as the owner role (`MIGRATION_DATABASE_URL`) because a new tenant
+cannot satisfy its own RLS policy before it exists.
 
 ## Adding a migration
 
