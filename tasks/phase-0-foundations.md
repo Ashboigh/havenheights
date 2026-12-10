@@ -44,6 +44,9 @@
   property switcher UI (persisted), PWA manifest/icons + service worker, CORS config added.
   CI green; Lighthouse PWA/a11y checks not run in this environment (needs manual/staging verification).
 - [ ] P0-42 (S) Guest site shell: layout, SEO basics, i18n scaffolding. *AC: deployed to staging.*
+- P0-42 (in progress): locale-based guest shell (`/en`), header/footer layout, SEO metadata,
+  `robots.txt` + `sitemap.xml` routes, and i18n message scaffold added. CI green; staging
+  deployment not performed in this environment (manual/infra step).
 
 ## Infrastructure
 - [ ] P0-50 (L) Terraform: VPC, subnets, security groups, RDS Postgres Multi-AZ (staging can be single), ElastiCache, S3, ALB, EC2 or ECS, Secrets Manager, KMS. *AC: staging created from scratch by `terraform apply`.*
