@@ -38,13 +38,18 @@ import { AuthService, type TwoFactorStatus } from './auth.service';
 import { AllowPendingTwoFactor } from './allow-pending-2fa.decorator';
 import { CurrentAuth } from './current-auth.decorator';
 import { JwtAuthGuard } from './jwt-auth.guard';
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS DI uses this class at runtime.
+import { RbacService } from '../rbac';
 
 /**
  * Staff auth endpoints (P0-30) and 2FA (P0-31).
  */
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly rbac: RbacService,
+  ) {}
 
   @Post('signup')
   async signup(
@@ -82,12 +87,27 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @AllowPendingTwoFactor()
   async me(@CurrentAuth() auth: AuthContext): Promise<MeResponse> {
-    const result = await this.auth.me(auth);
+    const [result, access] = await Promise.all([
+      this.auth.me(auth),
+      this.rbac.resolveAccess(auth.tenantId, auth.userId),
+    ]);
+
+    const permissions = new Set<string>();
+    for (const assignment of access.assignments) {
+      for (const permission of assignment.permissions) permissions.add(permission);
+    }
 
     return {
       user: serializeUser(result.user),
       session: serializeSession(result.session),
       two_factor: serializeTwoFactor(result.twoFactor),
+      roles: access.assignments.map((a) => ({
+        id: a.roleId,
+        name: a.roleName,
+        scope_type: a.scopeType,
+        scope_id: a.scopeId,
+      })),
+      permissions: [...permissions].sort(),
     };
   }
 
@@ -187,10 +207,19 @@ interface TwoFactorStatusResponse {
   verified: boolean;
 }
 
+interface MeRoleResponse {
+  id: string;
+  name: string;
+  scope_type: string;
+  scope_id: string | null;
+}
+
 interface MeResponse {
   user: UserResponse;
   session: SessionResponse;
   two_factor: TwoFactorStatusResponse;
+  roles: MeRoleResponse[];
+  permissions: string[];
 }
 
 interface TwoFactorEnrollResponse {

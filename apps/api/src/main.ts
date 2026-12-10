@@ -29,6 +29,12 @@ async function bootstrap(): Promise<void> {
   app.useGlobalInterceptors(new RequestLoggingInterceptor());
 
   const config = app.get<AppConfig>(APP_CONFIG);
+  app.enableCors({
+    origin: config.corsOrigins,
+    credentials: false,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Correlation-Id'],
+  });
   await app.listen(config.PORT);
 
   console.log(`[api] listening on http://localhost:${config.PORT}/v1`);

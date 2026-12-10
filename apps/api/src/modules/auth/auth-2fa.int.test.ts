@@ -70,6 +70,8 @@ function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     OUTBOX_ENABLED: false,
     OUTBOX_POLL_MS: 1000,
     outboxDatabaseUrl: adminTestConnectionString,
+    CORS_ORIGINS: 'http://localhost:3002',
+    corsOrigins: ['http://localhost:3002'],
     ...overrides,
   };
 }

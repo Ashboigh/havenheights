@@ -50,6 +50,7 @@ describe('loadConfig', () => {
     expect(config.OUTBOX_ENABLED).toBe(true);
     expect(config.OUTBOX_POLL_MS).toBe(1000);
     expect(config.outboxDatabaseUrl).toBe(validEnv.DATABASE_URL);
+    expect(config.corsOrigins).toEqual(['http://localhost:3001', 'http://localhost:3002']);
   });
 
   it('parses auth toggles and rejects invalid secrets/keys', () => {

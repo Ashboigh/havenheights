@@ -65,11 +65,15 @@ export const envSchema = z.object({
     .default('true')
     .transform((value) => value === 'true'),
   OUTBOX_POLL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
+
+  // Comma-separated browser origins allowed to call the API.
+  CORS_ORIGINS: z.string().default('http://localhost:3001,http://localhost:3002'),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {
   dataEncryptionKey: Buffer;
   outboxDatabaseUrl: string;
+  corsOrigins: string[];
 };
 
 export class ConfigError extends Error {
@@ -97,10 +101,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     );
   }
 
+  const corsOrigins = result.data.CORS_ORIGINS.split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+
   return {
     ...result.data,
     dataEncryptionKey,
     outboxDatabaseUrl: result.data.OUTBOX_DATABASE_URL ?? result.data.DATABASE_URL,
+    corsOrigins,
   };
 }
 

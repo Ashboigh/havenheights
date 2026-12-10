@@ -1,25 +1,37 @@
+'use client';
+
+import { Heading, MutedText } from '@stayhub/ui';
+
+import { AppShell } from './components/app-shell';
+import { useAuth } from './lib/auth';
+
 export default function StaffHomePage() {
+  const { state } = useAuth();
+
   return (
-    <main className="shell">
-      <p className="eyebrow">Stayhub Staff</p>
-      <h1>Workspace shell</h1>
-      <p className="lede">
-        Sign-in with 2FA and the operations calendar arrive in Phase 0 and Phase 1.
-      </p>
-      <div className="cards">
-        <section className="card">
-          <h2>Today</h2>
-          <p>Arrivals, departures and housekeeping will appear here.</p>
-        </section>
-        <section className="card">
-          <h2>Calendar</h2>
-          <p>Unit availability across the portfolio.</p>
-        </section>
-        <section className="card">
-          <h2>Bookings</h2>
-          <p>Search, create and amend reservations.</p>
-        </section>
-      </div>
-    </main>
+    <AppShell>
+      <main className="page">
+        <p className="eyebrow">Today</p>
+        <Heading level={1}>Welcome{state?.user.name ? `, ${state.user.name}` : ''}</Heading>
+        <MutedText style={{ marginTop: 8, marginBottom: 24 }}>
+          Operations overview for your assigned properties.
+        </MutedText>
+
+        <div className="cards">
+          <section className="card">
+            <h2>Arrivals</h2>
+            <p>Arrivals and check-ins will appear here in Phase 1.</p>
+          </section>
+          <section className="card">
+            <h2>Departures</h2>
+            <p>Departures and check-outs will appear here in Phase 1.</p>
+          </section>
+          <section className="card">
+            <h2>Housekeeping</h2>
+            <p>Room status and tasks will appear here in Phase 4.</p>
+          </section>
+        </div>
+      </main>
+    </AppShell>
   );
 }
