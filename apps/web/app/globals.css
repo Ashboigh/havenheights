@@ -66,3 +66,69 @@ h1 {
   border-radius: 1rem;
   color: var(--muted);
 }
+.placeholder h2 {
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+  font-size: 1.1rem;
+}
+.placeholder p {
+  margin: 0;
+}
+
+.site-header {
+  border-bottom: 1px solid #e8e1d7;
+  background: rgba(250, 247, 242, 0.95);
+}
+.site-header-inner,
+.site-footer-inner {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.brand {
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 1.1rem;
+}
+.site-nav {
+  display: flex;
+  gap: 1rem;
+}
+.site-nav a {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+.site-nav a:hover {
+  color: var(--ink);
+}
+.site-main {
+  min-height: calc(100vh - 140px);
+}
+.site-footer {
+  border-top: 1px solid #e8e1d7;
+  margin-top: 2rem;
+}
+.site-footer-inner {
+  padding: 2rem 1.5rem;
+  display: block;
+}
+.footer-brand {
+  font-weight: 700;
+  margin: 0 0 0.25rem;
+  color: var(--ink);
+}
+.site-footer p {
+  margin: 0.25rem 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.footer-rights {
+  margin-top: 0.75rem;
+}
