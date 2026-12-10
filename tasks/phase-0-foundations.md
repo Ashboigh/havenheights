@@ -21,7 +21,7 @@
 
 ## Platform services
 - [x] P0-30 (M) Auth: signup/login for staff, Argon2id, JWT access and rotating refresh tokens, session revocation. *AC: refresh reuse detection revokes the session.*
-- [ ] P0-31 (M) Staff 2FA (TOTP) enrol and verify; recovery codes. *AC: staff cannot access API without 2FA when enforced.*
+- [x] P0-31 (M) Staff 2FA (TOTP) enrol and verify; recovery codes. *AC: staff cannot access API without 2FA when enforced.*
 - [ ] P0-32 (L) RBAC: roles, permissions strings, scoped assignments, `@RequirePermission` guard, property-scope filtering helper. *AC: permission tests for each seeded role.*
 - [ ] P0-33 (M) Audit service and decorator; outbox service and relay worker with BullMQ. *AC: state-changing test endpoint writes audit and outbox rows atomically.*
 - [ ] P0-34 (S) Idempotency interceptor using `idempotency_keys`. *AC: replay returns stored response; mismatched body returns 422.*
@@ -45,3 +45,4 @@
 - P0-21: `pnpm db:bootstrap` creates `stayhub_app` (NOSUPERUSER, NOBYPASSRLS); migrations, bootstrap and seed use `MIGRATION_DATABASE_URL`. `0002_rls.sql` adds `app.current_tenant_id()`/`app.enable_tenant_rls()` and policies on every Phase 0 table (`audit_logs` is append-only); `withTenant()` sets `app.tenant_id` per transaction. Integration tests prove isolation for reads, inserts, updates and deletes.
 - P0-22: `pnpm db:seed` creates the Stayhub tenant, company, 11 roles from docs/09 and an Argon2id-hashed Super Admin (`admin@stayhub.local`). Fixed ids and role upserts make reruns idempotent; the seed uses the owner connection and refuses production without `ALLOW_PRODUCTION_SEED=true`.
 - P0-30: Staff signup/login issues 15-minute JWT access tokens and opaque rotating refresh tokens (SHA-256 hashed in sessions). Refresh reuse revokes the session; logout and DELETE /v1/auth/sessions/:id revoke too. Auth runs through the RLS-scoped DB client; integration tests cover login, rotation and reuse detection.
+- P0-31: Staff TOTP enrol/confirm/verify endpoints issue encrypted secrets (AES-256-GCM) and single-use SHA-256 recovery codes. Migration 0003 stores confirmation and sessions.two_factor_verified_at; when AUTH_2FA_ENFORCE=true the JWT guard blocks protected API routes until the session is 2FA-verified (enrol/confirm/verify/me remain allowed).
