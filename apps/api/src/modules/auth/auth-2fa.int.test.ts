@@ -66,6 +66,10 @@ function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     AUTH_2FA_ENFORCE: true,
     DATA_ENCRYPTION_KEY: 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=',
     dataEncryptionKey: Buffer.from('0123456789abcdef0123456789abcdef'),
+    OUTBOX_DATABASE_URL: adminTestConnectionString,
+    OUTBOX_ENABLED: false,
+    OUTBOX_POLL_MS: 1000,
+    outboxDatabaseUrl: adminTestConnectionString,
     ...overrides,
   };
 }

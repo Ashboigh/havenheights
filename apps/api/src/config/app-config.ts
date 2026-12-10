@@ -56,10 +56,20 @@ export const envSchema = z.object({
   // 32-byte key for field-level encryption (AES-256-GCM), base64 or hex.
   // Production injects this from the secrets manager / KMS-derived key.
   DATA_ENCRYPTION_KEY: z.string().min(1, 'DATA_ENCRYPTION_KEY is required'),
+
+  // Outbox relay (P0-33). Uses DATABASE_URL by default; set OUTBOX_DATABASE_URL
+  // to an owner/privileged connection when the runtime role is RLS-restricted.
+  OUTBOX_DATABASE_URL: z.string().optional(),
+  OUTBOX_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  OUTBOX_POLL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {
   dataEncryptionKey: Buffer;
+  outboxDatabaseUrl: string;
 };
 
 export class ConfigError extends Error {
@@ -87,7 +97,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     );
   }
 
-  return { ...result.data, dataEncryptionKey };
+  return {
+    ...result.data,
+    dataEncryptionKey,
+    outboxDatabaseUrl: result.data.OUTBOX_DATABASE_URL ?? result.data.DATABASE_URL,
+  };
 }
 
 function parseKey(value: string): Buffer {

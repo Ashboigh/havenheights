@@ -47,6 +47,9 @@ describe('loadConfig', () => {
     expect(config.AUTH_SIGNUP_ENABLED).toBe(false);
     expect(config.AUTH_2FA_ENFORCE).toBe(false);
     expect(config.dataEncryptionKey).toHaveLength(32);
+    expect(config.OUTBOX_ENABLED).toBe(true);
+    expect(config.OUTBOX_POLL_MS).toBe(1000);
+    expect(config.outboxDatabaseUrl).toBe(validEnv.DATABASE_URL);
   });
 
   it('parses auth toggles and rejects invalid secrets/keys', () => {
