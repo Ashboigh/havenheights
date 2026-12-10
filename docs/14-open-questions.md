@@ -11,6 +11,8 @@ Owner: product owner. Resolve before the phase noted. Answered items move to `do
 | Manage for other owners? | No, only own business |
 | Sell platform to others? | No, only own business (tenant_id kept anyway) |
 | Payments | Mobile Money, cards, international |
+| Brand name (Q12 partial) | **Havens Heights Apartment** (`havensheightsapartment`, per owner message 2026-05-13; confirm final display spelling/casing) |
+| Domain (Q12 partial) | `havensheightapartments.com` (per owner message 2026-05-13; note spelling differs from brand name — confirm intended domain) |
 
 ## Open
 | # | Question | Needed by | Status |
@@ -26,7 +28,7 @@ Owner: product owner. Resolve before the phase noted. Answered items move to `do
 | 9 | Check-in model: staffed front desk, self check-in, door codes? | Phase 3 | **Blocking P0-01.** No answer yet. |
 | 10 | Current booking records (WhatsApp, spreadsheets) to migrate: format and volume | Phase 3 | **Blocking P0-01.** No answer yet. |
 | 11 | Languages needed (English only at launch?) | Phase 1 | Open. |
-| 12 | Brand name, domain, logo, design direction | Phase 0 | **Blocking P0-03.** Brand conflict unresolved: repo is `havenheights`, docs/product name is **Stayhub**. Domain/logo/design direction not provided. |
+| 12 | Brand name, domain, logo, design direction | Phase 0 | **Partially answered.** Brand/domain provided (see Answered) but spelling consistency needs confirmation; logo/design direction/email sender/DNS still needed. |
 | 13 | Data retention periods for guest ID data and financial records (legal advice) | Phase 3 | Open; needs legal advice. |
 | 14 | Budget, team size and decision makers | Phase 0 | **Blocking P0-03.** Asked in dev chat; no answer yet. |
 | 15 | FX source and whether foreign guests are charged in USD or GHS | Phase 2 | Open. |
@@ -38,7 +40,7 @@ Owner: product owner. Resolve before the phase noted. Answered items move to `do
 ## Phase 0 blockers (actionable now)
 - P0-01: answer #1, #2, #8, #9, #10.
 - P0-02: answer #5 (accountant) for ADR-P4; P1-P3 already recorded.
-- P0-03: answer #6, #7, #12, #14 and confirm brand name (`havenheights` vs `Stayhub`).
+- P0-03: confirm brand/domain spelling (#12), provide logo/email sender/DNS (#12), provider statuses (#6,#7), budget/team (#14).
 - P0-13: a repo admin must configure branch protection on `main`.
-- P0-41: run Lighthouse PWA + accessibility checks on the staff app build.
+- P0-41: done (local Lighthouse a11y 100; PWA artifacts verified).
 - P0-42: provide staging target/credentials and deploy `apps/web` (+ optionally `apps/staff`).

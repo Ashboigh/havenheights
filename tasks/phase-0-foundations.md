@@ -8,7 +8,10 @@
 - [ ] P0-02 (S) Decide ADR-P1 (ORM/query layer), P2 (UUID v7), P3 (search), P4 (revenue recognition, with accountant). *AC: ADRs updated.*
 - P0-02 (partial): ADR-P1/P2/P3 decided and recorded in `docs/13-decisions-adr.md`; P4 (revenue recognition) still needs accountant input.
 - [ ] P0-03 (S) Brand, domain, email sending domain (SPF, DKIM, DMARC) configured. *AC: test email passes deliverability check.*
-- P0-03 (blocked): brand conflict unresolved (`havenheights` repo vs `Stayhub` docs). Domain/email/DKIM/DMARC and provider accounts not configured.
+- P0-03 (blocked/partial): owner provided brand `havensheightsapartment` and domain
+  `havensheightapartments.com` (2026-05-13; spelling mismatch needs confirmation).
+  Repo/docs still use working name `Stayhub`; rename decision pending. Email sender/DNS
+  (SPF/DKIM/DMARC), logo/design, provider accounts, and budget/team still needed.
 
 ## Repository and tooling
 - [x] P0-10 (M) pnpm monorepo with `apps/api`, `apps/web`, `apps/staff`, `packages/db`, `packages/shared`, `packages/ui`, `infra`. *AC: `pnpm install && pnpm build` succeeds.*
