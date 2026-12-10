@@ -1,0 +1,7 @@
+# Test/CI fixtures only. Do not add real secrets here.
+[allowlist]
+description = "Known non-secret test fixtures"
+regexes = [
+  '''integration-test-secret-at-least-32-chars''',
+  '''local-development-secret-at-least-32-chars''',
+]
