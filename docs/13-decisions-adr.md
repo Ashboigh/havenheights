@@ -47,3 +47,8 @@ Consequences: good TypeScript DX and tooling; extra step to regenerate the clien
 - ADR-P2 UUID version (v7 recommended for index locality).
 - ADR-P3 Search backend (stay on Postgres until measured need).
 - ADR-P4 Revenue recognition timing (per night at audit vs at booking), with accountant.
+
+## ADR-014 Prisma 7 with the node-postgres driver adapter (Accepted, 2026-12-10)
+Context: Prisma 7 removed the Rust query engine; clients connect through a driver adapter and generate TypeScript into the repository instead of `node_modules`.
+Decision: use Prisma 7 (`prisma-client` generator, CommonJS output for NestJS) with `@prisma/adapter-pg`, sharing `pg` with the SQL migration runner. The generated client lives in `packages/db/src/generated/prisma`, is gitignored and is regenerated on install/build. IDs are client-generated UUIDv7 (`@default(uuid(7))`) while ADR-P2 remains formally open; this is reversible before production data exists.
+Consequences: one Postgres driver for queries and migrations; no engine binary at runtime; `citext` typing needs the `postgresqlExtensions` preview feature until it is generally available; every schema edit requires regenerating the client.

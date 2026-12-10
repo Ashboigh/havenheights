@@ -1,0 +1,192 @@
+// Prisma is the typed query layer (ADR-013). Schema changes are authored as
+// hand-written SQL in packages/db/migrations; this file is kept in sync so the
+// generated client matches the database. `prisma migrate` is not used.
+//
+// P0-20 covers the Phase 0 foundation tables. Domain tables from docs/04 land
+// with the phases that need them.
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  engineType      = "client"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [citext]
+}
+
+model Tenant {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  companies      Company[]
+  users          User[]
+  roles          Role[]
+  roleAssignments RoleAssignment[]
+  sessions       Session[]
+  auditLogs      AuditLog[]
+  outboxEvents   OutboxEvent[]
+  idempotencyKeys IdempotencyKey[]
+  settings       Setting[]
+
+  @@map("tenants")
+}
+
+model Company {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  legalName    String   @map("legal_name")
+  tin          String?
+  vatNumber    String?  @map("vat_number")
+  baseCurrency String   @default("GHS") @map("base_currency") @db.Char(3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("companies")
+}
+
+model User {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  email         String?   @db.Citext
+  phone         String?
+  name          String
+  passwordHash  String?   @map("password_hash")
+  kind          String
+  status        String    @default("active")
+  totpSecretEnc Bytes?    @map("totp_secret_enc")
+  lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id])
+  roleAssignments RoleAssignment[]
+  sessions        Session[]
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, phone])
+  @@index([tenantId])
+  @@map("users")
+}
+
+model Role {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  name           String
+  permissions    String[]
+  maxRefundMinor BigInt?  @map("max_refund_minor")
+  maxDiscountPct Decimal? @map("max_discount_pct") @db.Decimal(5, 2)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id])
+  assignments RoleAssignment[]
+
+  @@unique([tenantId, name])
+  @@map("roles")
+}
+
+model RoleAssignment {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  scopeType String   @map("scope_type")
+  scopeId   String?  @map("scope_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  @@index([userId])
+  @@index([roleId])
+  @@index([tenantId])
+  @@map("role_assignments")
+}
+
+model Session {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  refreshHash String    @unique @map("refresh_hash")
+  userAgent   String?   @map("user_agent")
+  ip          String?   @db.Inet
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model AuditLog {
+  id       String   @id @default(uuid(7)) @db.Uuid
+  tenantId String   @map("tenant_id") @db.Uuid
+  actorId  String?  @map("actor_id") @db.Uuid
+  actorIp  String?  @map("actor_ip") @db.Inet
+  action   String
+  entity   String
+  entityId String?  @map("entity_id") @db.Uuid
+  before   Json?
+  after    Json?
+  at       DateTime @default(now()) @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, at])
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}
+
+model OutboxEvent {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  type        String
+  payload     Json
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([createdAt])
+  @@map("outbox")
+}
+
+model IdempotencyKey {
+  tenantId    String   @map("tenant_id") @db.Uuid
+  key         String
+  requestHash String   @map("request_hash")
+  response    Json?
+  statusCode  Int?     @map("status_code")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@id([tenantId, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}
+
+model Setting {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  key       String
+  value     Json
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@id([tenantId, key])
+  @@map("settings")
+}

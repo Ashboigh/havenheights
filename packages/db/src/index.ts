@@ -1,8 +1,10 @@
 /**
  * Database package surface.
  *
- * The Prisma client and generated types are exported from here once the base
- * schema lands in P0-20.
+ * - `createDbClient` returns a typed Prisma client (ADR-013).
+ * - SQL migrations live in `packages/db/migrations`; run them with
+ *   `pnpm db:migrate` from the repository root.
  */
 
-export const PACKAGE_NAME = '@stayhub/db';
+export { createDbClient } from './client';
+export type { PrismaClient } from './client';

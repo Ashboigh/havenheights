@@ -14,6 +14,7 @@ export default tseslint.config(
       '**/out/**',
       '**/coverage/**',
       '**/*.d.ts',
+      'packages/db/src/generated/**',
     ],
   },
 

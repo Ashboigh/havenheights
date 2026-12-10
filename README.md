@@ -3,7 +3,20 @@
 A direct-booking and property management platform for a single operator running 20+ short-stay properties in Ghana, with Mobile Money, card and international payments.
 
 ## Status
-Design complete (v1.0 spec, v2.0 enterprise design). Build not started. Start at `tasks/phase-0-foundations.md`.
+Design complete (v1.0 spec, v2.0 enterprise design). Phase 0 foundations in progress; start at `tasks/phase-0-foundations.md`.
+
+## Local development
+Prerequisites: Node 22+, pnpm 12, Docker.
+
+```bash
+pnpm install
+docker compose up -d
+cp .env.example .env          # PowerShell: Copy-Item .env.example .env
+pnpm db:migrate               # forward-only SQL migrations
+pnpm dev                      # api :3001, web :3000, staff :3002
+```
+
+Useful checks: `pnpm db:migrate:status`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:int`.
 
 ## Locked decisions
 | Topic | Decision |

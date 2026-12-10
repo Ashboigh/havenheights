@@ -9,3 +9,5 @@ minimumReleaseAgeExclude:
 allowBuilds:
   esbuild: true
   sharp: true
+  prisma: true
+  '@prisma/engines': true

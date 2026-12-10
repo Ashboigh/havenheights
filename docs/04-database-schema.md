@@ -17,11 +17,11 @@ The application connects as a non-owner role so RLS cannot be bypassed; the API 
 
 ## Organisation
 ```sql
-CREATE TABLE tenants   (id uuid PRIMARY KEY, name text NOT NULL, created_at timestamptz DEFAULT now());
+CREATE TABLE tenants   (id uuid PRIMARY KEY, name text NOT NULL, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
 CREATE TABLE companies (
   id uuid PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES tenants(id),
   legal_name text NOT NULL, tin text, vat_number text,
-  base_currency char(3) NOT NULL DEFAULT 'GHS', created_at timestamptz DEFAULT now());
+  base_currency char(3) NOT NULL DEFAULT 'GHS', created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
 CREATE TABLE properties (
   id uuid PRIMARY KEY, tenant_id uuid NOT NULL, company_id uuid NOT NULL REFERENCES companies(id),
   name text NOT NULL, address text, city text, region text, country char(2) DEFAULT 'GH',
@@ -49,15 +49,18 @@ CREATE TABLE users (
   id uuid PRIMARY KEY, tenant_id uuid NOT NULL, email citext, phone text, name text NOT NULL,
   password_hash text, kind text NOT NULL CHECK (kind IN ('staff','guest','api')),
   status text NOT NULL DEFAULT 'active', totp_secret_enc bytea, last_login_at timestamptz,
-  created_at timestamptz DEFAULT now(), UNIQUE (tenant_id, email), UNIQUE (tenant_id, phone));
+  created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), UNIQUE (tenant_id, email), UNIQUE (tenant_id, phone));
 CREATE TABLE roles (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, name text NOT NULL,
-  permissions text[] NOT NULL, max_refund_minor bigint, max_discount_pct numeric(5,2), UNIQUE (tenant_id, name));
+  permissions text[] NOT NULL, max_refund_minor bigint, max_discount_pct numeric(5,2),
+  created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), UNIQUE (tenant_id, name));
 CREATE TABLE role_assignments (
   id uuid PRIMARY KEY, tenant_id uuid NOT NULL, user_id uuid NOT NULL REFERENCES users(id),
   role_id uuid NOT NULL REFERENCES roles(id), scope_type text NOT NULL CHECK (scope_type IN ('all','company','property')),
-  scope_id uuid);
+  scope_id uuid, created_at timestamptz DEFAULT now(),
+  CHECK ((scope_type = 'all') = (scope_id IS NULL)));
 CREATE TABLE sessions (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, user_id uuid NOT NULL,
-  refresh_hash text NOT NULL, user_agent text, ip inet, expires_at timestamptz NOT NULL, revoked_at timestamptz);
+  refresh_hash text NOT NULL UNIQUE, user_agent text, ip inet, expires_at timestamptz NOT NULL, revoked_at timestamptz,
+  created_at timestamptz DEFAULT now());
 ```
 
 ## Inventory (the critical table)
@@ -182,7 +185,7 @@ CREATE TABLE audit_logs (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, actor_id 
   entity text NOT NULL, entity_id uuid, before jsonb, after jsonb, at timestamptz DEFAULT now());
 CREATE TABLE idempotency_keys (tenant_id uuid NOT NULL, key text NOT NULL, request_hash text NOT NULL,
   response jsonb, status_code int, created_at timestamptz DEFAULT now(), PRIMARY KEY (tenant_id, key));
-CREATE TABLE settings (tenant_id uuid NOT NULL, key text NOT NULL, value jsonb NOT NULL, PRIMARY KEY (tenant_id, key));
+CREATE TABLE settings (tenant_id uuid NOT NULL, key text NOT NULL, value jsonb NOT NULL, updated_at timestamptz DEFAULT now(), PRIMARY KEY (tenant_id, key));
 ```
 
 ## Key indexes to add
@@ -190,3 +193,5 @@ CREATE TABLE settings (tenant_id uuid NOT NULL, key text NOT NULL, value jsonb N
 
 ## Migration rules
 Forward-only SQL migrations; add nullable column, backfill, then enforce; never rename in place in one release; every migration tested on a production-size copy.
+
+Migrations live in `packages/db/migrations` as `<version>_<name>.sql` and are applied by `packages/db/src/migrate.ts` (`pnpm db:migrate`). Each migration runs in its own transaction and is recorded in `schema_migrations` with a SHA-256 checksum, so editing an applied migration is rejected. Prisma is the query layer only (ADR-013); `prisma migrate` is not the authoring tool.
