@@ -12,9 +12,12 @@ Prerequisites: Node 22+, pnpm 12, Docker.
 pnpm install
 docker compose up -d
 cp .env.example .env          # PowerShell: Copy-Item .env.example .env
+pnpm db:bootstrap             # create the non-owner stayhub_app role (once per cluster)
 pnpm db:migrate               # forward-only SQL migrations
 pnpm dev                      # api :3001, web :3000, staff :3002
 ```
+
+The API uses `DATABASE_URL` (the non-owner `stayhub_app` role, subject to Row Level Security). Migrations, bootstrap and seed use `MIGRATION_DATABASE_URL` (the owner role).
 
 Useful checks: `pnpm db:migrate:status`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:int`.
 

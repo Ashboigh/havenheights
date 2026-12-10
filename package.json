@@ -18,6 +18,7 @@
     "test:watch": "vitest",
     "test:int": "pnpm db:generate && vitest run --config vitest.integration.config.mjs",
     "db:generate": "pnpm --filter @stayhub/db generate",
+    "db:bootstrap": "pnpm --filter @stayhub/db bootstrap",
     "db:migrate": "pnpm --filter @stayhub/db migrate",
     "db:migrate:status": "pnpm --filter @stayhub/db migrate:status",
     "prepare": "husky"

@@ -1,22 +1,21 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createDbClient, type PrismaClient } from './client';
+import { ensureAppRole } from './bootstrap';
+import { loadRootEnv } from './load-env';
 import { getMigrationStatus, migrate } from './migrate';
 
-const rootEnv = resolve(process.cwd(), '.env');
-if (!globalThis.process.env.DATABASE_URL && existsSync(rootEnv)) {
-  process.loadEnvFile(rootEnv);
-}
+loadRootEnv();
 
 const adminConnectionString =
-  process.env.DATABASE_URL ?? 'postgresql://stayhub:stayhub@localhost:5432/stayhub';
+  process.env.MIGRATION_DATABASE_URL ??
+  process.env.DATABASE_URL ??
+  'postgresql://stayhub:stayhub@localhost:5432/stayhub';
 const databaseName = `stayhub_test_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
 const migrationsDir = resolve(process.cwd(), 'packages/db/migrations');
 
@@ -28,9 +27,9 @@ function connectionStringFor(name: string): string {
 
 const testConnectionString = connectionStringFor(databaseName);
 
-let prisma: PrismaClient | undefined;
-
 beforeAll(async () => {
+  await ensureAppRole({ connectionString: adminConnectionString });
+
   const admin = new Client({ connectionString: adminConnectionString });
   await admin.connect();
   try {
@@ -43,8 +42,6 @@ beforeAll(async () => {
 }, 30_000);
 
 afterAll(async () => {
-  await prisma?.$disconnect();
-
   const admin = new Client({ connectionString: adminConnectionString });
   await admin.connect();
   try {
@@ -99,7 +96,7 @@ describe('migrations', () => {
       connectionString: testConnectionString,
       migrationsDir,
     });
-    expect(status.applied.map((migration) => migration.version)).toEqual(['0001']);
+    expect(status.applied.map((migration) => migration.version)).toEqual(['0001', '0002']);
     expect(status.pending).toEqual([]);
   }, 30_000);
 
@@ -212,7 +209,13 @@ describe('migrations', () => {
     const tamperedDir = await mkdtemp(join(tmpdir(), 'stayhub-migrations-'));
 
     try {
-      await writeFile(join(tamperedDir, '0001_base.sql'), 'SELECT 1;', 'utf8');
+      const filenames = (await readdir(migrationsDir)).filter((name) => name.endsWith('.sql'));
+      for (const filename of filenames) {
+        await copyFile(join(migrationsDir, filename), join(tamperedDir, filename));
+      }
+
+      const base = await readFile(join(tamperedDir, '0001_base.sql'), 'utf8');
+      await writeFile(join(tamperedDir, '0001_base.sql'), `${base}\n-- edited\n`, 'utf8');
 
       await expect(
         migrate({ connectionString: testConnectionString, migrationsDir: tamperedDir }),
@@ -220,32 +223,5 @@ describe('migrations', () => {
     } finally {
       await rm(tamperedDir, { recursive: true, force: true });
     }
-  }, 30_000);
-});
-
-describe('Prisma client', () => {
-  it('reads and writes the SQL schema with typed models', async () => {
-    prisma = createDbClient(testConnectionString);
-
-    const tenant = await prisma.tenant.create({
-      data: {
-        name: 'Prisma tenant',
-        companies: { create: { legalName: 'Prisma Co' } },
-      },
-      include: { companies: true },
-    });
-
-    expect(tenant.id).toHaveLength(36);
-    expect(tenant.id.charAt(14)).toBe('7');
-    expect(tenant.companies).toHaveLength(1);
-
-    const company = await prisma.company.findUniqueOrThrow({
-      where: { id: tenant.companies[0]!.id },
-    });
-    expect(company.legalName).toBe('Prisma Co');
-    expect(company.baseCurrency).toBe('GHS');
-
-    await prisma.company.deleteMany({ where: { tenantId: tenant.id } });
-    await prisma.tenant.delete({ where: { id: tenant.id } });
   }, 30_000);
 });

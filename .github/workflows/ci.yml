@@ -74,7 +74,11 @@ jobs:
           --health-retries 10
     env:
       NODE_ENV: test
-      DATABASE_URL: postgresql://stayhub:stayhub@localhost:5432/stayhub
+      # Runtime role: non-owner, so RLS applies to integration tests.
+      DATABASE_URL: postgresql://stayhub_app:stayhub_app@localhost:5432/stayhub
+      # Service user: creates throwaway databases and runs migrations.
+      MIGRATION_DATABASE_URL: postgresql://stayhub:stayhub@localhost:5432/stayhub
+      APP_DATABASE_PASSWORD: stayhub_app
       REDIS_URL: redis://localhost:6379
       PAYSTACK_BASE_URL: http://localhost:4000
       PAYSTACK_SECRET_KEY: sk_test_ci

@@ -11,7 +11,8 @@
     "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
     "migrate": "tsx src/migrate.ts",
-    "migrate:status": "tsx src/migrate.ts --status"
+    "migrate:status": "tsx src/migrate.ts --status",
+    "bootstrap": "tsx src/bootstrap.ts"
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",

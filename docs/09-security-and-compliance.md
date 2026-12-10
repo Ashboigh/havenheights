@@ -26,7 +26,7 @@
 - Field-level encryption (AES-256-GCM with key from AWS KMS) for guest ID numbers and TOTP secrets.
 - Secrets in AWS Secrets Manager, never in the repo or logs; rotation procedure documented.
 - Logs must not contain card data, tokens, passwords or full ID numbers; PII masked.
-- RLS on tenant tables; app DB role cannot bypass it; migrations run with a separate role.
+- RLS on tenant tables; the API connects as `stayhub_app`, a non-owner role with `NOBYPASSRLS`; migrations and seeding run as the separate owner role (`MIGRATION_DATABASE_URL`).
 
 ## Application security
 OWASP ASVS L2 as checklist: input validation (Zod), output encoding, CSRF protection for cookie sessions, strict CORS, secure headers (CSP), SSRF guard for iCal URLs (block private ranges, limit size and redirects), file upload validation and virus scan, dependency and secret scanning in CI, SAST, annual penetration test and one before launch, Cloudflare WAF and Turnstile on login, OTP and booking endpoints.

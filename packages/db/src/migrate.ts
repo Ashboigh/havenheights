@@ -5,6 +5,8 @@ import { resolve } from 'node:path';
 
 import { Client } from 'pg';
 
+import { loadRootEnv } from './load-env';
+
 /**
  * Forward-only SQL migration runner (ADR-013).
  *
@@ -229,24 +231,13 @@ export async function getMigrationStatus(options: {
   }
 }
 
-function loadRootEnv(): void {
-  const candidates = [resolve(__dirname, '../../../.env'), resolve(process.cwd(), '.env')];
-
-  for (const candidate of candidates) {
-    if (existsSync(candidate)) {
-      process.loadEnvFile(candidate);
-      return;
-    }
-  }
-}
-
 async function main(): Promise<void> {
   loadRootEnv();
 
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
   if (!connectionString) {
     console.error(
-      '[db] DATABASE_URL is not set. Copy .env.example to .env and start the local stack.',
+      '[db] MIGRATION_DATABASE_URL (or DATABASE_URL) is not set. Copy .env.example to .env and start the local stack.',
     );
     process.exitCode = 1;
     return;

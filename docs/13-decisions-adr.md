@@ -43,12 +43,17 @@ Context: the team wants typed queries and a familiar schema tool, while exclusio
 Decision: Prisma is the ORM/query layer; schema changes are authored as hand-written, forward-only SQL migrations in `packages/db/migrations`, with the Prisma schema kept in sync for types. `prisma migrate` is not the migration authoring tool.
 Consequences: good TypeScript DX and tooling; extra step to regenerate the client after migrations; anything Prisma cannot express still goes through raw SQL, which we already require for ADR-003 and RLS.
 
-## Proposed (decide in Phase 0)
-- ADR-P2 UUID version (v7 recommended for index locality).
-- ADR-P3 Search backend (stay on Postgres until measured need).
-- ADR-P4 Revenue recognition timing (per night at audit vs at booking), with accountant.
-
 ## ADR-014 Prisma 7 with the node-postgres driver adapter (Accepted, 2026-12-10)
 Context: Prisma 7 removed the Rust query engine; clients connect through a driver adapter and generate TypeScript into the repository instead of `node_modules`.
 Decision: use Prisma 7 (`prisma-client` generator, CommonJS output for NestJS) with `@prisma/adapter-pg`, sharing `pg` with the SQL migration runner. The generated client lives in `packages/db/src/generated/prisma`, is gitignored and is regenerated on install/build. IDs are client-generated UUIDv7 (`@default(uuid(7))`) while ADR-P2 remains formally open; this is reversible before production data exists.
 Consequences: one Postgres driver for queries and migrations; no engine binary at runtime; `citext` typing needs the `postgresqlExtensions` preview feature until it is generally available; every schema edit requires regenerating the client.
+
+## ADR-015 Non-owner runtime role and RLS helper (Accepted, 2026-12-10)
+Context: tenant isolation must survive application bugs, and the table owner bypasses Row Level Security in PostgreSQL.
+Decision: the API connects as `stayhub_app`, a non-owner cluster role with `NOSUPERUSER` and `NOBYPASSRLS`; migrations, bootstrap and seed use a separate owner connection (`MIGRATION_DATABASE_URL`). `0002_rls.sql` defines `app.current_tenant_id()`, `app.enable_tenant_rls(regclass)` and a `tenant_isolation` policy on every Phase 0 table (including an `id`-based policy on `tenants`). The app role receives only the grants it needs, and `audit_logs` is append-only. `withTenant()` sets `app.tenant_id` for the transaction with `set_config(..., true)`.
+Consequences: a missing tenant setting returns no rows; cross-tenant reads, writes, updates and deletes are blocked by the database; tenant creation and seeding must use the owner role; every new tenant table must call the RLS helper in its migration; the role name is fixed in SQL, so renaming it requires a migration.
+
+## Proposed (decide in Phase 0)
+- ADR-P2 UUID version (v7 recommended for index locality).
+- ADR-P3 Search backend (stay on Postgres until measured need).
+- ADR-P4 Revenue recognition timing (per night at audit vs at booking), with accountant.

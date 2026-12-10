@@ -15,6 +15,8 @@ CREATE POLICY tenant_isolation ON units
 ```
 The application connects as a non-owner role so RLS cannot be bypassed; the API sets `SET LOCAL app.tenant_id = '<uuid>'` at the start of every transaction.
 
+Implementation (P0-21): `pnpm db:bootstrap` creates the cluster role `stayhub_app` (`NOSUPERUSER`, `NOBYPASSRLS`), while `MIGRATION_DATABASE_URL` uses the schema owner (`stayhub` locally). `0002_rls.sql` adds `app.current_tenant_id()` and `app.enable_tenant_rls(regclass)`, enables the `tenant_isolation` policy on every Phase 0 table, and grants the app role only the privileges it needs (`audit_logs` stays append-only). `withTenant()` in `packages/db/src/client.ts` wraps a Prisma transaction and calls `set_config('app.tenant_id', '<uuid>', true)`. Later domain tables must call `SELECT app.enable_tenant_rls('table_name');` in their migration.
+
 ## Organisation
 ```sql
 CREATE TABLE tenants   (id uuid PRIMARY KEY, name text NOT NULL, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());

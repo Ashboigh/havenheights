@@ -4,6 +4,7 @@ dist/
 out/
 coverage/
 packages/db/src/generated/
+apps/*/next-env.d.ts
 pnpm-lock.yaml
 docs/
 tasks/
