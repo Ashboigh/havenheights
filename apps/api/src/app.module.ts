@@ -5,11 +5,20 @@ import { HealthController } from './health.controller';
 import { AuditModule } from './modules/audit';
 import { AuthModule } from './modules/auth';
 import { DatabaseModule } from './modules/database';
+import { IdempotencyModule } from './modules/idempotency';
 import { OutboxModule } from './modules/outbox';
 import { RbacModule } from './modules/rbac';
 
 @Module({
-  imports: [AppConfigModule, DatabaseModule, AuditModule, OutboxModule, AuthModule, RbacModule],
+  imports: [
+    AppConfigModule,
+    DatabaseModule,
+    AuditModule,
+    OutboxModule,
+    IdempotencyModule,
+    AuthModule,
+    RbacModule,
+  ],
   controllers: [HealthController],
 })
 export class AppModule {}
