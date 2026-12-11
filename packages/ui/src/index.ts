@@ -1,4 +1,5 @@
 export { cn } from './cn';
+export * from './aceternity';
 
 export { Button } from './button';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './button';
