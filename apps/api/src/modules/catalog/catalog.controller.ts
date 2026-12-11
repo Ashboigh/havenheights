@@ -1,0 +1,82 @@
+﻿import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+
+import { ZodValidationPipe } from '../../common/zod-validation.pipe';
+import { CurrentAuth, JwtAuthGuard } from '../auth';
+import type { AuthContext } from '../auth';
+import { PermissionsGuard, RequirePermission } from '../rbac';
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports
+import { CatalogService } from './catalog.service';
+import {
+  createPropertySchema,
+  createUnitSchema,
+  updatePropertySchema,
+  updateUnitSchema,
+} from './catalog.schemas';
+
+@Controller()
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+export class CatalogController {
+  constructor(private readonly catalog: CatalogService) {}
+
+  @Get('properties')
+  @RequirePermission('property:read')
+  listProperties(@CurrentAuth() auth: AuthContext) {
+    return this.catalog.listProperties(auth.tenantId);
+  }
+
+  @Post('properties')
+  @RequirePermission('property:manage')
+  createProperty(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(createPropertySchema)) body: Record<string, unknown>,
+  ) {
+    return this.catalog.createProperty(auth.tenantId, auth.userId, body);
+  }
+
+  @Get('properties/:id')
+  @RequirePermission('property:read')
+  getProperty(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
+    return this.catalog.getProperty(auth.tenantId, id);
+  }
+
+  @Patch('properties/:id')
+  @RequirePermission('property:manage')
+  updateProperty(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updatePropertySchema)) body: Record<string, unknown>,
+  ) {
+    return this.catalog.updateProperty(auth.tenantId, auth.userId, id, body);
+  }
+
+  @Get('units')
+  @RequirePermission('unit:read')
+  listUnits(@CurrentAuth() auth: AuthContext, @Query('propertyId') propertyId?: string) {
+    return this.catalog.listUnits(auth.tenantId, propertyId);
+  }
+
+  @Post('units')
+  @RequirePermission('unit:manage')
+  createUnit(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(createUnitSchema)) body: Record<string, unknown>,
+  ) {
+    return this.catalog.createUnit(auth.tenantId, auth.userId, body);
+  }
+
+  @Get('units/:id')
+  @RequirePermission('unit:read')
+  getUnit(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
+    return this.catalog.getUnit(auth.tenantId, id);
+  }
+
+  @Patch('units/:id')
+  @RequirePermission('unit:manage')
+  updateUnit(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateUnitSchema)) body: Record<string, unknown>,
+  ) {
+    return this.catalog.updateUnit(auth.tenantId, auth.userId, id, body);
+  }
+}

@@ -1,0 +1,252 @@
+﻿/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-imports */
+import { randomUUID } from 'node:crypto';
+
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { type PrismaClient, withTenant } from '@stayhub/db';
+
+import { AuditService } from '../audit';
+import { DATABASE_CLIENT } from '../database';
+import { OutboxService } from '../outbox';
+
+function timeToString(value: Date): string {
+  return value.toISOString().slice(11, 16);
+}
+
+function decimalToNumber(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  return Number(value);
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return (value ?? {}) as Record<string, unknown>;
+}
+
+function serializeProperty(p: Record<string, any>) {
+  return {
+    id: p.id,
+    tenantId: p.tenantId,
+    companyId: p.companyId,
+    name: p.name,
+    address: p.address,
+    city: p.city,
+    region: p.region,
+    country: p.country,
+    lat: decimalToNumber(p.lat),
+    lng: decimalToNumber(p.lng),
+    timezone: p.timezone,
+    checkInTime: timeToString(p.checkInTime as Date),
+    checkOutTime: timeToString(p.checkOutTime as Date),
+    houseRules: p.houseRules,
+    status: p.status,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  };
+}
+
+function serializeUnit(u: Record<string, any>) {
+  return {
+    id: u.id,
+    tenantId: u.tenantId,
+    propertyId: u.propertyId,
+    name: u.name,
+    unitType: u.unitType,
+    maxGuests: u.maxGuests,
+    includedGuests: u.includedGuests,
+    bedrooms: u.bedrooms,
+    bathrooms: decimalToNumber(u.bathrooms),
+    amenities: u.amenities ?? [],
+    baseRateMinor: Number(u.baseRateMinor),
+    currency: u.currency,
+    bookingMode: u.bookingMode,
+    status: u.status,
+    cancellationPolicyId: u.cancellationPolicyId,
+    createdAt: u.createdAt,
+    updatedAt: u.updatedAt,
+  };
+}
+
+@Injectable()
+export class CatalogService {
+  constructor(
+    @Inject(DATABASE_CLIENT) private readonly db: PrismaClient,
+    private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
+  ) {}
+
+  async listProperties(tenantId: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.property.findMany({ orderBy: { createdAt: 'desc' } });
+      return rows.map((p) => serializeProperty(p as unknown as Record<string, unknown>));
+    });
+  }
+
+  async getProperty(tenantId: string, id: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const row = await tx.property.findUnique({ where: { id } });
+      if (!row) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Property not found' });
+      return serializeProperty(row as unknown as Record<string, unknown>);
+    });
+  }
+
+  async createProperty(
+    tenantId: string,
+    actorId: string | undefined,
+    input: Record<string, unknown>,
+  ) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const id = randomUUID();
+      const data = asRecord(input);
+      const row = await tx.property.create({
+        data: {
+          id,
+          tenantId,
+          ...(data as any),
+          checkInTime: new Date(
+            `1970-01-01T${(data.checkInTime as string | undefined) ?? '14:00'}:00Z`,
+          ),
+          checkOutTime: new Date(
+            `1970-01-01T${(data.checkOutTime as string | undefined) ?? '11:00'}:00Z`,
+          ),
+        },
+      });
+      const after = serializeProperty(row as unknown as Record<string, unknown>);
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'property.created',
+        entity: 'property',
+        entityId: row.id,
+        after,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'property.created',
+        payload: { propertyId: row.id },
+      });
+      return after;
+    });
+  }
+
+  async updateProperty(
+    tenantId: string,
+    actorId: string | undefined,
+    id: string,
+    input: Record<string, unknown>,
+  ) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const beforeRow = await tx.property.findUnique({ where: { id } });
+      if (!beforeRow)
+        throw new NotFoundException({ code: 'NOT_FOUND', message: 'Property not found' });
+      const data = { ...asRecord(input) } as Record<string, unknown>;
+      if (typeof data.checkInTime === 'string')
+        data.checkInTime = new Date(`1970-01-01T${data.checkInTime}:00Z`);
+      if (typeof data.checkOutTime === 'string')
+        data.checkOutTime = new Date(`1970-01-01T${data.checkOutTime}:00Z`);
+      const row = await tx.property.update({ where: { id }, data: data as any });
+      const before = serializeProperty(beforeRow as unknown as Record<string, unknown>);
+      const after = serializeProperty(row as unknown as Record<string, unknown>);
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'property.updated',
+        entity: 'property',
+        entityId: row.id,
+        before,
+        after,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'property.updated',
+        payload: { propertyId: row.id },
+      });
+      return after;
+    });
+  }
+
+  async listUnits(tenantId: string, propertyId?: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.unit.findMany({
+        where: propertyId ? { propertyId } : undefined,
+        orderBy: { createdAt: 'desc' },
+      });
+      return rows.map((u) => serializeUnit(u as unknown as Record<string, unknown>));
+    });
+  }
+
+  async getUnit(tenantId: string, id: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const row = await tx.unit.findUnique({ where: { id } });
+      if (!row) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Unit not found' });
+      return serializeUnit(row as unknown as Record<string, unknown>);
+    });
+  }
+
+  async createUnit(tenantId: string, actorId: string | undefined, input: Record<string, unknown>) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const data = asRecord(input);
+      const property = await tx.property.findUnique({
+        where: { id: String(data.propertyId) },
+        select: { id: true },
+      });
+      if (!property)
+        throw new NotFoundException({ code: 'NOT_FOUND', message: 'Property not found' });
+      const row = await tx.unit.create({
+        data: {
+          id: randomUUID(),
+          tenantId,
+          ...(data as any),
+          amenities: (data.amenities as string[] | undefined) ?? [],
+          baseRateMinor: BigInt(data.baseRateMinor as number),
+        },
+      });
+      const after = serializeUnit(row as unknown as Record<string, unknown>);
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'unit.created',
+        entity: 'unit',
+        entityId: row.id,
+        after,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'unit.created',
+        payload: { unitId: row.id, propertyId: row.propertyId },
+      });
+      return after;
+    });
+  }
+
+  async updateUnit(
+    tenantId: string,
+    actorId: string | undefined,
+    id: string,
+    input: Record<string, unknown>,
+  ) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const beforeRow = await tx.unit.findUnique({ where: { id } });
+      if (!beforeRow) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Unit not found' });
+      const data = { ...asRecord(input) } as Record<string, unknown>;
+      if (data.baseRateMinor !== undefined)
+        data.baseRateMinor = BigInt(data.baseRateMinor as number);
+      const row = await tx.unit.update({ where: { id }, data: data as any });
+      const before = serializeUnit(beforeRow as unknown as Record<string, unknown>);
+      const after = serializeUnit(row as unknown as Record<string, unknown>);
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'unit.updated',
+        entity: 'unit',
+        entityId: row.id,
+        before,
+        after,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'unit.updated',
+        payload: { unitId: row.id, propertyId: row.propertyId },
+      });
+      return after;
+    });
+  }
+}

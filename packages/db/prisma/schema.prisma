@@ -34,6 +34,9 @@ model Tenant {
   idempotencyKeys IdempotencyKey[]
   settings        Setting[]
   recoveryCodes   UserRecoveryCode[]
+  properties      Property[]
+  units           Unit[]
+  unitPhotos      UnitPhoto[]
 
   @@map("tenants")
 }
@@ -48,7 +51,8 @@ model Company {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  properties Property[]
 
   @@index([tenantId])
   @@map("companies")
@@ -209,4 +213,76 @@ model Setting {
 
   @@id([tenantId, key])
   @@map("settings")
+}
+
+model Property {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  name         String
+  address      String?
+  city         String?
+  region       String?
+  country      String   @default("GH") @db.Char(2)
+  lat          Decimal? @db.Decimal(9, 6)
+  lng          Decimal? @db.Decimal(9, 6)
+  timezone     String   @default("Africa/Accra")
+  checkInTime  DateTime @default(dbgenerated("'14:00'::time")) @map("check_in_time") @db.Time(6)
+  checkOutTime DateTime @default(dbgenerated("'11:00'::time")) @map("check_out_time") @db.Time(6)
+  houseRules   String?  @map("house_rules")
+  status       String   @default("active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  company Company @relation(fields: [companyId], references: [id])
+  units   Unit[]
+
+  @@index([tenantId])
+  @@index([tenantId, companyId])
+  @@map("properties")
+}
+
+model Unit {
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  tenantId             String   @map("tenant_id") @db.Uuid
+  propertyId           String   @map("property_id") @db.Uuid
+  name                 String
+  unitType             String   @map("unit_type")
+  maxGuests            Int      @map("max_guests")
+  includedGuests       Int      @default(2) @map("included_guests")
+  bedrooms             Int?
+  bathrooms            Decimal? @db.Decimal(3, 1)
+  amenities            Json     @default("[]")
+  baseRateMinor        BigInt   @map("base_rate_minor")
+  currency             String   @default("GHS") @db.Char(3)
+  bookingMode          String   @default("instant") @map("booking_mode")
+  status               String   @default("active")
+  cancellationPolicyId String?  @map("cancellation_policy_id") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant      @relation(fields: [tenantId], references: [id])
+  property Property    @relation(fields: [propertyId], references: [id])
+  photos   UnitPhoto[]
+
+  @@unique([propertyId, name])
+  @@index([tenantId])
+  @@index([tenantId, propertyId])
+  @@map("units")
+}
+
+model UnitPhoto {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  unitId    String   @map("unit_id") @db.Uuid
+  url       String
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  unit   Unit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, unitId, sortOrder])
+  @@map("unit_photos")
 }

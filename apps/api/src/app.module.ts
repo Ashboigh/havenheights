@@ -4,6 +4,7 @@ import { AppConfigModule } from './config/app-config.module';
 import { HealthController } from './health.controller';
 import { AuditModule } from './modules/audit';
 import { AuthModule } from './modules/auth';
+import { CatalogModule } from './modules/catalog';
 import { DatabaseModule } from './modules/database';
 import { IdempotencyModule } from './modules/idempotency';
 import { OutboxModule } from './modules/outbox';
@@ -18,6 +19,7 @@ import { RbacModule } from './modules/rbac';
     IdempotencyModule,
     AuthModule,
     RbacModule,
+    CatalogModule,
   ],
   controllers: [HealthController],
 })
