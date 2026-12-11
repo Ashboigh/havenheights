@@ -9,6 +9,10 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./intentui/*": {
+      "types": "./src/intentui/components/ui/*.tsx",
+      "default": "./src/intentui/components/ui/*.tsx"
+    },
     "./styles.css": "./styles.css"
   },
   "scripts": {
@@ -26,12 +30,17 @@
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
+    "@react-stately/color": "^3.10.1",
     "@tabler/icons-react": "^3.56.0",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",
+    "embla-carousel-react": "^8.6.0",
     "framer-motion": "^15.0.2",
+    "input-otp": "^1.5.0",
     "motion": "^15.0.2",
     "react-aria-components": "^1.23.0",
+    "recharts": "^3.11.3",
+    "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
     "tailwind-variants": "^4.1.0",
     "tailwindcss-react-aria-components": "^2.2.0",

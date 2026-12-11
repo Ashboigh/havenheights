@@ -15,6 +15,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/*.d.ts',
       'packages/db/src/generated/**',
+      // Vendored Intent UI component source copied from registry.
+      'packages/ui/src/intentui/**',
     ],
   },
 
