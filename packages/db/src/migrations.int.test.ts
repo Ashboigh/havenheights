@@ -96,7 +96,12 @@ describe('migrations', () => {
       connectionString: testConnectionString,
       migrationsDir,
     });
-    expect(status.applied.map((migration) => migration.version)).toEqual(['0001', '0002', '0003']);
+    expect(status.applied.map((migration) => migration.version)).toEqual([
+      '0001',
+      '0002',
+      '0003',
+      '0004',
+    ]);
     expect(status.pending).toEqual([]);
   }, 30_000);
 
