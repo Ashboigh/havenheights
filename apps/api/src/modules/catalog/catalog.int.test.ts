@@ -108,12 +108,16 @@ describe('Catalog (P1-01)', () => {
 
     const owner = createDbClient(adminTest);
     try {
-      const audits = await owner.auditLog.findMany({
-        where: { tenantId, entity: 'property', entityId: created.id },
-      });
-      const outbox = await owner.outboxEvent.findMany({
-        where: { tenantId, type: { in: ['property.created', 'property.updated'] } },
-      });
+      const audits: any[] = await (owner as any).$queryRawUnsafe(
+        'SELECT id FROM audit_logs WHERE tenant_id = $1::uuid AND entity = $2 AND entity_id = $3::uuid',
+        tenantId,
+        'property',
+        created.id,
+      );
+      const outbox: any[] = await (owner as any).$queryRawUnsafe(
+        "SELECT id FROM outbox WHERE tenant_id = $1::uuid AND type IN ('property.created','property.updated')",
+        tenantId,
+      );
       expect(audits.length).toBeGreaterThanOrEqual(2);
       expect(outbox.length).toBeGreaterThanOrEqual(2);
     } finally {
