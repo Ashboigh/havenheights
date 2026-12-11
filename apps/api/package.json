@@ -13,6 +13,7 @@
     "@nestjs/core": "^12.6.3",
     "@nestjs/jwt": "^12.0.5",
     "@nestjs/platform-express": "^12.6.3",
+    "@sentry/node": "^11.26.0",
     "@stayhub/db": "workspace:*",
     "bullmq": "^5.81.6",
     "ioredis": "^5.11.1",

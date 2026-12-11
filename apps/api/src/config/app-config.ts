@@ -68,12 +68,18 @@ export const envSchema = z.object({
 
   // Comma-separated browser origins allowed to call the API.
   CORS_ORIGINS: z.string().default('http://localhost:3001,http://localhost:3002'),
+
+  // Observability (P0-53). Optional; when unset, telemetry is a no-op.
+  SENTRY_DSN: z.string().url().optional().or(z.literal('')),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional().or(z.literal('')),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {
   dataEncryptionKey: Buffer;
   outboxDatabaseUrl: string;
   corsOrigins: string[];
+  sentryDsn?: string;
+  otelExporterOtlpEndpoint?: string;
 };
 
 export class ConfigError extends Error {
@@ -105,11 +111,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     .map((value) => value.trim())
     .filter(Boolean);
 
+  const sentryDsn = result.data.SENTRY_DSN?.trim() || undefined;
+  const otelExporterOtlpEndpoint = result.data.OTEL_EXPORTER_OTLP_ENDPOINT?.trim() || undefined;
+
   return {
     ...result.data,
     dataEncryptionKey,
     outboxDatabaseUrl: result.data.OUTBOX_DATABASE_URL ?? result.data.DATABASE_URL,
     corsOrigins,
+    sentryDsn,
+    otelExporterOtlpEndpoint,
   };
 }
 

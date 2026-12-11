@@ -10,6 +10,7 @@ import { HttpErrorFilter } from './common/http-exception.filter';
 import { RequestLoggingInterceptor } from './common/request-logging.interceptor';
 import type { AppConfig } from './config/app-config';
 import { APP_CONFIG } from './config/app-config.module';
+import { initSentry } from './observability/sentry';
 
 // Local development convenience: load the repo-root .env when present. Real
 // environments inject variables; existing values are never overridden.
@@ -29,6 +30,7 @@ async function bootstrap(): Promise<void> {
   app.useGlobalInterceptors(new RequestLoggingInterceptor());
 
   const config = app.get<AppConfig>(APP_CONFIG);
+  initSentry(config);
   app.enableCors({
     origin: config.corsOrigins,
     credentials: false,

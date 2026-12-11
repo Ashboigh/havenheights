@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 
 import type { RequestWithCorrelation } from './correlation-id.middleware';
+import { captureApiException } from '../observability/sentry';
 
 interface ErrorBody {
   error: {
@@ -56,6 +57,7 @@ export class HttpErrorFilter implements ExceptionFilter {
           stack: err?.stack,
         }),
       );
+      captureApiException(exception, correlationId);
     }
 
     const body: ErrorBody = {
