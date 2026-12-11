@@ -62,5 +62,12 @@ Options:
 Decision: **pending accountant confirmation** (required before production ledger posting rules are finalized).
 Consequences: until decided, ledger posting code must keep recognition rules configurable/data-driven; reports must label revenue as provisional.
 
+## ADR-016 Phase 1 start with deferred P0 items (Accepted, owner override 2026-12-11)
+Context: Phase 0 exit criteria were not fully evidenced (P0-01/02/03/42/50-53 partially blocked).
+Decision: owner approved proceeding to Phase 1 now; deferred P0 items remain open and must be
+completed before production launch.
+Consequences: faster product progress, but staging/infra/observability/email-deliverability/
+accounting sign-off risks remain until deferred items are closed.
+
 ## Proposed (decide before production)
 - ADR-P4 accountant sign-off on option A/B/C and chart-of-accounts mapping.

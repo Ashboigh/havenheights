@@ -61,6 +61,13 @@
 - [ ] P0-52 (M) Deploy pipeline to dev and staging with health-check rollback; migrations step. *AC: merge to `main` deploys to dev automatically.*
 - [ ] P0-53 (S) Sentry, OpenTelemetry, uptime probes, baseline dashboards and alerts. *AC: forced error appears in Sentry with correlation ID.*
 
+## Owner override (2026-12-11)
+- Owner approved moving to Phase 1 before all Phase 0 exit criteria/ACs are complete.
+- Deferred (to tackle later): P0-01, P0-02 (ADR-P4 final accountant sign-off), P0-03
+  (SPF/DKIM/DMARC deliverability test), P0-42 staging deploy, P0-50–P0-53 real infra/proofs.
+- Risk accepted by owner: staging/infra/observability/accounting-recognition are not fully
+  evidenced yet; do not treat deferred ACs as done.
+
 ## Status notes
 - P0-13: workflow is green on `main` (quality, unit, integration, security). Owner confirmed branch protection/required CI check enabled on 2026-12-11 (see `docs/p0-13-branch-protection.md`). This repo uses SHA-256 object format, so workflows must use `actions/checkout@v7` or newer.
 - P0-20: `0001_base.sql` covers extensions and the tenancy/platform tables. The runner applies one transaction per migration, records SHA-256 checksums and takes an advisory lock, so edited or missing migrations fail closed. Integration tests create a throwaway database (the DB role needs `CREATEDB`). Prisma 7 uses the node-postgres adapter (ADR-014).
