@@ -8,16 +8,16 @@
 - [ ] P0-02 (S) Decide ADR-P1 (ORM/query layer), P2 (UUID v7), P3 (search), P4 (revenue recognition, with accountant). *AC: ADRs updated.*
 - P0-02 (partial): ADR-P1/P2/P3 decided and recorded in `docs/13-decisions-adr.md`; P4 (revenue recognition) still needs accountant input.
 - [ ] P0-03 (S) Brand, domain, email sending domain (SPF, DKIM, DMARC) configured. *AC: test email passes deliverability check.*
-- P0-03 (blocked/partial): owner provided brand `havensheightsapartment` and domain
-  `havensheightapartments.com` (2026-05-13; spelling mismatch needs confirmation).
-  Repo/docs still use working name `Stayhub`; rename decision pending. Email sender/DNS
-  (SPF/DKIM/DMARC), logo/design, provider accounts, and budget/team still needed.
+- P0-03 (blocked/partial): brand confirmed as `HavenHeightsApartments` and domain
+  `havenheightsapartments.com` (2026-12-11). Sender `booking@havenheightsapartments.com`;
+  owner controls DNS. SPF/DKIM/DMARC + deliverability test still required. Logo not
+  available now; provider accounts and budget/team still needed.
 
 ## Repository and tooling
 - [x] P0-10 (M) pnpm monorepo with `apps/api`, `apps/web`, `apps/staff`, `packages/db`, `packages/shared`, `packages/ui`, `infra`. *AC: `pnpm install && pnpm build` succeeds.*
 - [x] P0-11 (S) TypeScript strict, ESLint with module-boundary rules, Prettier, commit hooks, conventional commits. *AC: lint fails on cross-module table access or forbidden imports.*
 - [x] P0-12 (M) Docker Compose: Postgres 16, Redis, Mailhog, mock Paystack, mock SMS. *AC: `docker compose up` gives a working local stack.*
-- [ ] P0-13 (M) GitHub Actions: lint, typecheck, unit, integration (service containers), dependency and secret scans. *AC: required checks on `main`.*
+- [x] P0-13 (M) GitHub Actions: lint, typecheck, unit, integration (service containers), dependency and secret scans. *AC: required checks on `main`.*
 - [x] P0-14 (M) Config module with validated env vars; `.env.example`. *AC: app refuses to boot with invalid config.*
 
 ## Database foundation
@@ -52,8 +52,8 @@
   192/512 icons + SW verified. (Lighthouse PWA category removed in modern Lighthouse.)
 - [ ] P0-42 (S) Guest site shell: layout, SEO basics, i18n scaffolding. *AC: deployed to staging.*
 - P0-42 (in progress): locale-based guest shell (`/en`), header/footer layout, SEO metadata,
-  `robots.txt` + `sitemap.xml` routes, and i18n message scaffold added. CI green; staging
-  deployment not performed in this environment (manual/infra step).
+  `robots.txt` + `sitemap.xml` routes, and i18n message scaffold added. CI green; owner will
+  deploy to Hostinger VPS (2026-12-11). Deployment instructions added in `docs/deploy-vps.md`.
 
 ## Infrastructure
 - [ ] P0-50 (L) Terraform: VPC, subnets, security groups, RDS Postgres Multi-AZ (staging can be single), ElastiCache, S3, ALB, EC2 or ECS, Secrets Manager, KMS. *AC: staging created from scratch by `terraform apply`.*
@@ -62,7 +62,7 @@
 - [ ] P0-53 (S) Sentry, OpenTelemetry, uptime probes, baseline dashboards and alerts. *AC: forced error appears in Sentry with correlation ID.*
 
 ## Status notes
-- P0-13: workflow is green on `main` (quality, unit, integration, security). Required-check branch protection still needs enabling in GitHub repository settings. This repo uses SHA-256 object format, so workflows must use `actions/checkout@v7` or newer.
+- P0-13: workflow is green on `main` (quality, unit, integration, security). Owner confirmed branch protection/required CI check enabled on 2026-12-11 (see `docs/p0-13-branch-protection.md`). This repo uses SHA-256 object format, so workflows must use `actions/checkout@v7` or newer.
 - P0-20: `0001_base.sql` covers extensions and the tenancy/platform tables. The runner applies one transaction per migration, records SHA-256 checksums and takes an advisory lock, so edited or missing migrations fail closed. Integration tests create a throwaway database (the DB role needs `CREATEDB`). Prisma 7 uses the node-postgres adapter (ADR-014).
 - P0-21: `pnpm db:bootstrap` creates `stayhub_app` (NOSUPERUSER, NOBYPASSRLS); migrations, bootstrap and seed use `MIGRATION_DATABASE_URL`. `0002_rls.sql` adds `app.current_tenant_id()`/`app.enable_tenant_rls()` and policies on every Phase 0 table (`audit_logs` is append-only); `withTenant()` sets `app.tenant_id` per transaction. Integration tests prove isolation for reads, inserts, updates and deletes.
 - P0-22: `pnpm db:seed` creates the Stayhub tenant, company, 11 roles from docs/09 and an Argon2id-hashed Super Admin (`admin@stayhub.local`). Fixed ids and role upserts make reruns idempotent; the seed uses the owner connection and refuses production without `ALLOW_PRODUCTION_SEED=true`.

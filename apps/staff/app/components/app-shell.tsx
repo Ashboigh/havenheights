@@ -1,11 +1,11 @@
-'use client';
+﻿'use client';
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { Button } from '@stayhub/ui';
+import { Button } from '@HavenHeightsApartments/ui';
 
 import { useAuth } from '../lib/auth';
 
@@ -25,7 +25,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/catalogue', label: 'Catalogue' },
 ];
 
-const PROPERTY_KEY = 'stayhub.staff.property';
+const PROPERTY_KEY = 'HavenHeightsApartments.staff.property';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { state, loading, logout, refreshMe } = useAuth();
@@ -46,7 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (loading) {
     return (
       <main className="shell">
-        <p className="sh-text-muted">Loading session…</p>
+        <p className="sh-text-muted">Loading sessionâ€¦</p>
       </main>
     );
   }
@@ -62,7 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="staff-sidebar">
         <div>
           <p className="eyebrow" style={{ marginBottom: 4 }}>
-            Stayhub
+            HavenHeightsApartments
           </p>
           <p style={{ margin: 0, fontWeight: 700 }}>Staff workspace</p>
         </div>
