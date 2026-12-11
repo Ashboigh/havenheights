@@ -1,4 +1,5 @@
 export { cn } from './cn';
+export { cx } from './lib/primitive';
 export * from './aceternity';
 
 export { Button } from './button';
