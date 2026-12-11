@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { Button } from '@HavenHeightsApartments/ui';
+import { Button } from '@stayhub/ui';
 
 import { useAuth } from '../lib/auth';
 
