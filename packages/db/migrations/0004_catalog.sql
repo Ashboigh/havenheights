@@ -1,4 +1,4 @@
-﻿-- 0004_catalog.sql
+-- 0004_catalog.sql
 -- Properties, units and unit photos (P1-01/P1-02 foundation).
 
 CREATE TABLE properties (
