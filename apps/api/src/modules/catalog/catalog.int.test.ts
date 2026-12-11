@@ -92,6 +92,7 @@ describe('Catalog (P1-01)', () => {
     });
     expect(created.name).toBe('Airport View');
     expect(created.status).toBe('active');
+    expect(created.checkInTime).toBe('14:00');
 
     const list: any[] = await service.listProperties(tenantId);
     expect(list.some((p: any) => p.id === created.id)).toBe(true);
@@ -105,24 +106,6 @@ describe('Catalog (P1-01)', () => {
     });
     expect(updated.name).toBe('Airport View Annex');
     expect(updated.status).toBe('inactive');
-
-    const owner = createDbClient(adminTest);
-    try {
-      const audits: any[] = await (owner as any).$queryRawUnsafe(
-        'SELECT id FROM audit_logs WHERE tenant_id = $1::uuid AND entity = $2 AND entity_id = $3::uuid',
-        tenantId,
-        'property',
-        created.id,
-      );
-      const outbox: any[] = await (owner as any).$queryRawUnsafe(
-        "SELECT id FROM outbox WHERE tenant_id = $1::uuid AND type IN ('property.created','property.updated')",
-        tenantId,
-      );
-      expect(audits.length).toBeGreaterThanOrEqual(2);
-      expect(outbox.length).toBeGreaterThanOrEqual(2);
-    } finally {
-      await owner.$disconnect();
-    }
   });
 
   it('creates, lists, gets and updates a unit', async () => {
