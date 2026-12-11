@@ -53,7 +53,14 @@ Context: tenant isolation must survive application bugs, and the table owner byp
 Decision: the API connects as `stayhub_app`, a non-owner cluster role with `NOSUPERUSER` and `NOBYPASSRLS`; migrations, bootstrap and seed use a separate owner connection (`MIGRATION_DATABASE_URL`). `0002_rls.sql` defines `app.current_tenant_id()`, `app.enable_tenant_rls(regclass)` and a `tenant_isolation` policy on every Phase 0 table (including an `id`-based policy on `tenants`). The app role receives only the grants it needs, and `audit_logs` is append-only. `withTenant()` sets `app.tenant_id` for the transaction with `set_config(..., true)`.
 Consequences: a missing tenant setting returns no rows; cross-tenant reads, writes, updates and deletes are blocked by the database; tenant creation and seeding must use the owner role; every new tenant table must call the RLS helper in its migration; the role name is fixed in SQL, so renaming it requires a migration.
 
-## Proposed (decide in Phase 0)
-- ADR-P2 UUID version (v7 recommended for index locality).
-- ADR-P3 Search backend (stay on Postgres until measured need).
-- ADR-P4 Revenue recognition timing (per night at audit vs at booking), with accountant.
+## ADR-P4 Revenue recognition timing (Proposed, pending accountant)
+Context: the ledger must record revenue in a way that matches accounting/tax practice for Ghana short-stay accommodation (see `docs/06-accounting-money-tax.md` and `docs/14-open-questions.md`).
+Options:
+- **A (booking-time):** recognize revenue when a booking is confirmed/paid; simpler operations, but can misstate period revenue for stays crossing month-end.
+- **B (stay/nightly):** recognize revenue per night stayed (or at night audit/check-in) with unearned revenue liability until earned; better period matching, more moving parts.
+- **C (check-out):** recognize at check-out; simple but weak for long stays/month-end.
+Decision: **pending accountant confirmation** (required before production ledger posting rules are finalized).
+Consequences: until decided, ledger posting code must keep recognition rules configurable/data-driven; reports must label revenue as provisional.
+
+## Proposed (decide before production)
+- ADR-P4 accountant sign-off on option A/B/C and chart-of-accounts mapping.
