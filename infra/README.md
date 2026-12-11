@@ -1,30 +1,20 @@
-# infra
+﻿# Infrastructure scaffold (P0-50..P0-53)
 
-Infrastructure as code, local stack and provider mocks.
+This directory contains **scaffolding only**. The Phase 0 ACs requiring real cloud
+apply/deploy/alerts are not met until credentials and environments are configured.
 
-## Local stack
+## Terraform (P0-50)
+- `terraform/envs/staging` - staging environment entrypoint.
+- `terraform/modules/network` - VPC, subnets, security groups.
+- `terraform/modules/data` - RDS Postgres, ElastiCache Redis, S3, Secrets Manager, KMS.
+- `terraform/modules/app` - ALB + target group (ECS/EC2 service wiring TODO).
 
-`compose.yaml` at the repository root starts:
+## P0-51 Cloudflare
+TODO: DNS/WAF/TLS/origin lockdown (requires Cloudflare zone + origin credentials).
 
-| Service | Port | Notes |
-|---|---|---|
-| PostgreSQL 16 | 5432 | user/password/db: `stayhub` |
-| Redis 7 | 6379 | append-only persistence |
-| Mailhog | 1025 (SMTP), 8025 (UI) | catches all outbound email |
-| mock-paystack | 4000 | Paystack-shaped initialize/verify, `/checkout/:reference` |
-| mock-sms | 4001 | accepts messages, `GET /messages` shows the outbox |
+## P0-52 Deploy
+`.github/workflows/deploy.yml` is a manual scaffold; enable merge-to-main deploy and
+health-check rollback after staging target exists.
 
-```bash
-docker compose up -d
-docker compose ps
-docker compose down          # add -v to drop data volumes
-```
-
-`infra/mocks/*` are dependency-free Node servers used for local development and
-integration tests. They do not talk to any real provider.
-
-## Later
-
-- Terraform for AWS (VPC, RDS, ElastiCache, S3, ALB, EC2/ECS, Secrets Manager,
-  KMS) — P0-50.
-- Cloudflare DNS, WAF and origin lockdown — P0-51.
+## P0-53 Observability
+TODO: Sentry DSN, OpenTelemetry exporter, uptime probes, dashboards/alerts.
