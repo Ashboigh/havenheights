@@ -1,5 +1,7 @@
 # Phase 6: Growth (ongoing backlog)
 
+> Progress (2026-12-12): no code-complete implementation; operational/security/legal/provider tasks remain. See docs/checklists/p5-launch.md for P5 scaffold.
+
 Order by business value after launch metrics. Each item needs a short spec added to `docs/` before work starts.
 
 - [ ] P6-01 Reviews with verified stays, moderation, replies, aggregate ratings on listings. *FR-062.*

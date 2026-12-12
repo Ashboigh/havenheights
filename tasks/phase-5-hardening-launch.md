@@ -1,5 +1,7 @@
 # Phase 5: Hardening and Launch (about 4 weeks)
 
+> Progress (2026-12-12): no code-complete implementation; operational/security/legal/provider tasks remain. See docs/checklists/p5-launch.md for P5 scaffold.
+
 **Exit criteria:** penetration test findings (critical and high) fixed; load and failover tests pass; staff trained; all 20+ properties migrated in waves with hypercare complete.
 
 ## Security and compliance
