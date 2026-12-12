@@ -165,10 +165,13 @@ export class CatalogService {
     });
   }
 
-  async listUnits(tenantId: string, propertyId?: string) {
+  async listUnits(tenantId: string, propertyId?: string, amenity?: string) {
     return withTenant(this.db, tenantId, async (tx) => {
+      const where: any = {};
+      if (propertyId) where.propertyId = propertyId;
+      if (amenity) where.amenities = { array_contains: [amenity] };
       const rows = await tx.unit.findMany({
-        where: propertyId ? { propertyId } : undefined,
+        where: Object.keys(where).length ? where : undefined,
         orderBy: { createdAt: 'desc' },
       });
       return rows.map((u) => serializeUnit(u as unknown as Record<string, unknown>));

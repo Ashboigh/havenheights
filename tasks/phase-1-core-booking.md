@@ -6,8 +6,11 @@
 - [x] P1-01 (M) Migrations and CRUD for properties and units with validation, status, booking mode. *Refs FR-001, FR-002.*
   - 0004_catalog migration + Prisma models for properties/units/unit_photos.
   - API CRUD endpoints with RBAC (`property:*`, `unit:*`) and audit/outbox writes.
-- [ ] P1-02 (M) Photo upload to S3 via signed URL, WebP resize worker, ordering. *FR-003.*
-- [ ] P1-03 (M) Amenities catalogue and filtering fields. 
+- [x] P1-02 (M) Photo upload to S3 via signed URL, WebP resize worker, ordering. *FR-003.*
+  - S3 presigned upload URLs (local fallback), photo confirm/list/reorder endpoints.
+  - BullMQ + sharp WebP resize worker; photo metadata/status in DB.
+- [x] P1-03 (M) Amenities catalogue and filtering fields.
+  - Amenities catalogue endpoint and unit amenity filter. 
 - [ ] P1-04 (M) Bulk import (CSV) for properties and units from the real list (open question 1). *AC: dry-run report, then commit.*
 
 ## Rates and policies

@@ -26,6 +26,23 @@ export class CatalogController {
     private readonly storage: StorageService,
   ) {}
 
+  @Get('catalog/amenities')
+  @RequirePermission('property:read')
+  listAmenities() {
+    return [
+      'wifi',
+      'ac',
+      'parking',
+      'pool',
+      'kitchen',
+      'washer',
+      'tv',
+      'generator',
+      'security',
+      'breakfast',
+    ];
+  }
+
   @Get('properties')
   @RequirePermission('property:read')
   listProperties(@CurrentAuth() auth: AuthContext) {
@@ -59,8 +76,12 @@ export class CatalogController {
 
   @Get('units')
   @RequirePermission('unit:read')
-  listUnits(@CurrentAuth() auth: AuthContext, @Query('propertyId') propertyId?: string) {
-    return this.catalog.listUnits(auth.tenantId, propertyId);
+  listUnits(
+    @CurrentAuth() auth: AuthContext,
+    @Query('propertyId') propertyId?: string,
+    @Query('amenity') amenity?: string,
+  ) {
+    return this.catalog.listUnits(auth.tenantId, propertyId, amenity);
   }
 
   @Post('units')
