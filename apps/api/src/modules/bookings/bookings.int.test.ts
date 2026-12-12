@@ -108,7 +108,7 @@ describe('Bookings (P1-20/21/22)', () => {
   });
 
   it('allows only one booking for same dates under concurrency (P1-22)', async () => {
-    const attempts = 30;
+    const attempts = 100;
     const results = await Promise.allSettled(
       Array.from({ length: attempts }, (_, i) =>
         service.createBooking(tenantId, actorId, {
@@ -196,6 +196,45 @@ describe('Bookings (P1-20/21/22)', () => {
       guestName: 'Rebook',
       checkIn: '2026-09-01',
       checkOut: '2026-09-02',
+      adults: 1,
+    });
+    expect(rebook.status).toBe('PENDING_PAYMENT');
+  });
+
+  it('confirm is idempotent and hold expiry frees slot (P1-22/P1-23)', async () => {
+    const booking: any = await service.createBooking(tenantId, actorId, {
+      unitId,
+      guestName: 'Expire',
+      checkIn: '2026-10-01',
+      checkOut: '2026-10-02',
+      adults: 1,
+      holdMinutes: 0,
+    });
+    const c1: any = await service.confirmBooking(tenantId, actorId, booking.id);
+    const c2: any = await service.confirmBooking(tenantId, actorId, booking.id);
+    expect(c1.status).toBe('CONFIRMED');
+    expect(c2.status).toBe('CONFIRMED');
+
+    const expiring: any = await service.createBooking(tenantId, actorId, {
+      unitId,
+      guestName: 'Will Expire',
+      checkIn: '2026-10-05',
+      checkOut: '2026-10-06',
+      adults: 1,
+      holdMinutes: 0,
+    });
+    // force expiry by setting expires_at in past
+    await (prisma as any).$executeRawUnsafe(
+      `UPDATE unit_blocks SET expires_at = now() - interval '1 minute' WHERE booking_id = $1::uuid`,
+      expiring.id,
+    );
+    const expired: any = await service.expireHolds(tenantId);
+    expect(expired.expired).toBeGreaterThan(0);
+    const rebook: any = await service.createBooking(tenantId, actorId, {
+      unitId,
+      guestName: 'After Expire',
+      checkIn: '2026-10-05',
+      checkOut: '2026-10-06',
       adults: 1,
     });
     expect(rebook.status).toBe('PENDING_PAYMENT');
