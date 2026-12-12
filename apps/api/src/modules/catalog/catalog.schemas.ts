@@ -57,4 +57,7 @@ export const reorderPhotosSchema = z.object({
 export const confirmPhotoSchema = z.object({
   key: z.string().trim().min(1),
   publicUrl: z.string().url(),
+  contentType: z.string().trim().optional(),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
 });

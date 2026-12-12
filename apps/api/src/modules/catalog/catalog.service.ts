@@ -261,6 +261,8 @@ export class CatalogService {
         tenantId: p.tenantId,
         unitId: p.unitId,
         url: p.url,
+        storageKey: p.storageKey,
+        status: p.status,
         sortOrder: p.sortOrder,
         createdAt: p.createdAt,
       }));
@@ -271,7 +273,13 @@ export class CatalogService {
     tenantId: string,
     actorId: string | undefined,
     unitId: string,
-    input: { key: string; publicUrl: string },
+    input: {
+      key: string;
+      publicUrl: string;
+      contentType?: string;
+      width?: number;
+      height?: number;
+    },
   ) {
     return withTenant(this.db, tenantId, async (tx) => {
       await this.requireUnit(tx, unitId);
@@ -286,6 +294,11 @@ export class CatalogService {
           tenantId,
           unitId,
           url: input.publicUrl,
+          storageKey: input.key,
+          status: 'ready',
+          contentType: input.contentType ?? null,
+          width: input.width ?? null,
+          height: input.height ?? null,
           sortOrder: (max?.sortOrder ?? -1) + 1,
         },
       });
@@ -307,6 +320,8 @@ export class CatalogService {
         tenantId: row.tenantId,
         unitId: row.unitId,
         url: row.url,
+        storageKey: row.storageKey,
+        status: row.status,
         sortOrder: row.sortOrder,
         createdAt: row.createdAt,
       };
@@ -349,6 +364,8 @@ export class CatalogService {
         tenantId: p.tenantId,
         unitId: p.unitId,
         url: p.url,
+        storageKey: p.storageKey,
+        status: p.status,
         sortOrder: p.sortOrder,
         createdAt: p.createdAt,
       }));

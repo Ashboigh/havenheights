@@ -273,16 +273,22 @@ model Unit {
 }
 
 model UnitPhoto {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  tenantId  String   @map("tenant_id") @db.Uuid
-  unitId    String   @map("unit_id") @db.Uuid
-  url       String
-  sortOrder Int      @default(0) @map("sort_order")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  unitId      String   @map("unit_id") @db.Uuid
+  url         String
+  storageKey  String?  @map("storage_key")
+  status      String   @default("pending")
+  contentType String?  @map("content_type")
+  width       Int?
+  height      Int?
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
   unit   Unit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, unitId, sortOrder])
+  @@index([tenantId, status])
   @@map("unit_photos")
 }
