@@ -1,7 +1,7 @@
 ﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001/v1';
 export const TENANT_ID =
-  process.env.NEXT_PUBLIC_TENANT_ID ?? '00000000-0000-0000-0000-000000000001';
+  process.env.NEXT_PUBLIC_TENANT_ID ?? '01900000-0000-7000-8000-000000000001';
 
 type ApiInit = Omit<RequestInit, 'body'> & { body?: unknown };
 
