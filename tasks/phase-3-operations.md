@@ -1,5 +1,7 @@
 # Phase 3: Operations (about 5 weeks)
 
+> Progress (2026-12-12): started P3 scaffold. 0012_operations_core migration + operations module (dashboard/housekeeping/work-orders endpoints). Most ACs remain open.
+
 **Exit criteria:** one pilot property runs entirely on the system for a full week (bookings, check-in/out, housekeeping, maintenance, night audit, notifications, reports) with staff sign-off.
 
 ## Front desk

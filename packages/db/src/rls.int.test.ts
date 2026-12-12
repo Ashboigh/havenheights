@@ -140,12 +140,15 @@ describe('tenant isolation (RLS)', () => {
       'folio_items',
       'guest_consents',
       'guest_otps',
+      'housekeeping_tasks',
       'guests',
       'idempotency_keys',
       'invoice_sequences',
       'invoices',
       'ledger_accounts',
       'ledger_entries',
+      'night_audits',
+      'notifications',
       'outbox',
       'payment_intents',
       'payment_schedules',
@@ -166,6 +169,7 @@ describe('tenant isolation (RLS)', () => {
       'units',
       'user_recovery_codes',
       'users',
+      'work_orders',
     ]);
   });
 
