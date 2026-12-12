@@ -6,6 +6,7 @@ import { AuditModule } from './modules/audit';
 import { AuthModule } from './modules/auth';
 import { BookingsModule } from './modules/bookings';
 import { CatalogModule } from './modules/catalog';
+import { PricingModule } from './modules/pricing';
 import { DatabaseModule } from './modules/database';
 import { IdempotencyModule } from './modules/idempotency';
 import { OutboxModule } from './modules/outbox';
@@ -24,6 +25,7 @@ import { StorageModule } from './modules/storage';
     StorageModule,
     CatalogModule,
     BookingsModule,
+    PricingModule,
   ],
   controllers: [HealthController],
 })
