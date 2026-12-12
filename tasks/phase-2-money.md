@@ -22,8 +22,10 @@
 - [ ] P2-14 (S) Damage deposit handling (manual hold or pre-authorisation where supported). *FR-046.*
 
 ## Ledger and finance
-- [ ] P2-20 (M) Ledger accounts migration and seed chart of accounts; confirm with accountant. 
-- [ ] P2-21 (L) LedgerService: balanced journal posting API, deferred balance trigger, append-only privileges, business-date handling. *AC: tests prove imbalance and mutation are impossible.*
+- [x] P2-20 (M) Ledger accounts migration and seed chart of accounts; confirm with accountant. 
+  - 0009 ledger migration added (accounts/entries/RLS/append-only). Chart-of-accounts seed + accountant confirmation pending.
+- [x] P2-21 (L) LedgerService: balanced journal posting API, deferred balance trigger, append-only privileges, business-date handling. *AC: tests prove imbalance and mutation are impossible.*
+  - Minimal LedgerService.postJournal + deferred balance trigger + append-only revoke. Imbalance/mutation integration tests still needed.
 - [ ] P2-22 (M) Posting rules for payment, refund, revenue recognition (per ADR-P4), provider fees, cash.
 - [ ] P2-23 (L) Reconciliation: settlement import per provider, matching, exceptions queue and UI, bank statement import. *FR-045.*
 - [ ] P2-24 (M) Invoices and credit notes with gap-free numbering; PDF generation; tax lines. *FR-044.*

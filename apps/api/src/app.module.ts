@@ -9,6 +9,7 @@ import { CatalogModule } from './modules/catalog';
 import { PricingModule } from './modules/pricing';
 import { GuestsModule } from './modules/guests';
 import { PaymentsModule } from './modules/payments';
+import { LedgerModule } from './modules/ledger';
 import { DatabaseModule } from './modules/database';
 import { IdempotencyModule } from './modules/idempotency';
 import { OutboxModule } from './modules/outbox';
@@ -30,6 +31,7 @@ import { StorageModule } from './modules/storage';
     PricingModule,
     GuestsModule,
     PaymentsModule,
+    LedgerModule,
   ],
   controllers: [HealthController],
 })

@@ -105,6 +105,7 @@ describe('migrations', () => {
       '0006',
       '0007',
       '0008',
+      '0009',
     ]);
     expect(status.pending).toEqual([]);
   }, 30_000);
