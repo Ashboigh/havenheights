@@ -166,4 +166,114 @@ export class OperationsService {
       return { id, status: 'queued' };
     });
   }
+
+  async checkIn(tenantId: string, bookingId: string, input: any) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      await tx.$executeRawUnsafe(
+        `UPDATE bookings SET status='CHECKED_IN', checked_in_at=now(), door_code_note=COALESCE($3,door_code_note), updated_at=now() WHERE tenant_id=$1::uuid AND id=$2::uuid`,
+        tenantId,
+        bookingId,
+        input.doorCodeNote ?? null,
+      );
+      return { bookingId, status: 'CHECKED_IN' };
+    });
+  }
+
+  async checkOut(tenantId: string, bookingId: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      await tx.$executeRawUnsafe(
+        `UPDATE bookings SET status='CHECKED_OUT', checked_out_at=now(), updated_at=now() WHERE tenant_id=$1::uuid AND id=$2::uuid`,
+        tenantId,
+        bookingId,
+      );
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT unit_id FROM bookings WHERE tenant_id=$1::uuid AND id=$2::uuid`,
+        tenantId,
+        bookingId,
+      );
+      const unitId = (rows as any[])[0]?.unit_id;
+      if (unitId) {
+        await tx.$executeRawUnsafe(
+          `INSERT INTO housekeeping_tasks (id,tenant_id,unit_id,booking_id,type,status,due_at) VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,'turnover','pending', now() + interval '2 hours')`,
+          randomUUID(),
+          tenantId,
+          unitId,
+          bookingId,
+        );
+      }
+      return { bookingId, status: 'CHECKED_OUT' };
+    });
+  }
+
+  async markNoShow(tenantId: string, bookingId: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      await tx.$executeRawUnsafe(
+        `UPDATE bookings SET status='NO_SHOW', no_show_at=now(), updated_at=now() WHERE tenant_id=$1::uuid AND id=$2::uuid`,
+        tenantId,
+        bookingId,
+      );
+      return { bookingId, status: 'NO_SHOW' };
+    });
+  }
+
+  async refreshKpiDaily(tenantId: string, input: { propertyId: string; businessDate: string }) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.$queryRawUnsafe(
+        `
+        SELECT
+          COUNT(*)::int as units,
+          COUNT(*) FILTER (WHERE b.status IN ('CONFIRMED','CHECKED_IN','CHECKED_OUT') AND b.stay @> $3::date)::int as occupied,
+          COALESCE(SUM(b.total_minor) FILTER (WHERE b.status IN ('CONFIRMED','CHECKED_IN','CHECKED_OUT') AND b.stay @> $3::date),0) as revenue_minor
+        FROM units u
+        LEFT JOIN bookings b ON b.unit_id=u.id AND b.tenant_id=u.tenant_id
+        WHERE u.tenant_id=$1::uuid AND u.property_id=$2::uuid
+      `,
+        tenantId,
+        input.propertyId,
+        input.businessDate,
+      );
+      const r: any = (rows as any[])[0] ?? {};
+      const units = Number(r.units ?? 0);
+      const occupied = Number(r.occupied ?? 0);
+      const revenue = Number(r.revenue_minor ?? 0);
+      const adr = occupied > 0 ? Math.round(revenue / occupied) : 0;
+      const revpar = units > 0 ? Math.round(revenue / units) : 0;
+      const occupancy = units > 0 ? Number(((occupied / units) * 100).toFixed(2)) : 0;
+      const id = randomUUID();
+      await tx.$executeRawUnsafe(
+        `INSERT INTO kpi_daily (id,tenant_id,property_id,business_date,occupancy_pct,adr_minor,revpar_minor,revenue_minor) VALUES ($1::uuid,$2::uuid,$3::uuid,$4::date,$5,$6,$7,$8) ON CONFLICT (property_id,business_date) DO UPDATE SET occupancy_pct=EXCLUDED.occupancy_pct, adr_minor=EXCLUDED.adr_minor, revpar_minor=EXCLUDED.revpar_minor, revenue_minor=EXCLUDED.revenue_minor`,
+        id,
+        tenantId,
+        input.propertyId,
+        input.businessDate,
+        occupancy,
+        adr,
+        revpar,
+        revenue,
+      );
+      return {
+        propertyId: input.propertyId,
+        businessDate: input.businessDate,
+        occupancyPct: occupancy,
+        adrMinor: adr,
+        revparMinor: revpar,
+        revenueMinor: revenue,
+      };
+    });
+  }
+
+  async createPrivacyRequest(tenantId: string, input: any) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const id = randomUUID();
+      await tx.$executeRawUnsafe(
+        `INSERT INTO privacy_requests (id,tenant_id,guest_id,type,status,notes) VALUES ($1::uuid,$2::uuid,$3::uuid,$4,'requested',$5)`,
+        id,
+        tenantId,
+        input.guestId ?? null,
+        input.type,
+        input.notes ?? null,
+      );
+      return { id, status: 'requested', type: input.type };
+    });
+  }
 }

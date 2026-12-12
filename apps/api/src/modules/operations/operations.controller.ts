@@ -65,4 +65,34 @@ export class OperationsController {
   queueNotification(@CurrentAuth() auth: AuthContext, @Body() body: any) {
     return this.ops.queueNotification(auth.tenantId, body);
   }
+
+  @Post('bookings/:id/check-in')
+  @RequirePermission('booking:manage')
+  checkIn(@CurrentAuth() auth: AuthContext, @Param('id') id: string, @Body() body: any) {
+    return this.ops.checkIn(auth.tenantId, id, body ?? {});
+  }
+
+  @Post('bookings/:id/check-out')
+  @RequirePermission('booking:manage')
+  checkOut(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
+    return this.ops.checkOut(auth.tenantId, id);
+  }
+
+  @Post('bookings/:id/no-show')
+  @RequirePermission('booking:manage')
+  noShow(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
+    return this.ops.markNoShow(auth.tenantId, id);
+  }
+
+  @Post('reports/kpi-daily/refresh')
+  @RequirePermission('booking:read')
+  refreshKpi(@CurrentAuth() auth: AuthContext, @Body() body: any) {
+    return this.ops.refreshKpiDaily(auth.tenantId, body);
+  }
+
+  @Post('privacy-requests')
+  @RequirePermission('booking:manage')
+  privacyRequest(@CurrentAuth() auth: AuthContext, @Body() body: any) {
+    return this.ops.createPrivacyRequest(auth.tenantId, body);
+  }
 }
