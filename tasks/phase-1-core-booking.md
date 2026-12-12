@@ -3,7 +3,9 @@
 **Exit criteria:** a guest can search, quote, book and hold a unit on the guest site with a mock payment; staff can manage properties, units, rates and the calendar; the concurrency suite passes; pricing golden-file tests approved by finance.
 
 ## Organisation and catalogue
-- [ ] P1-01 (M) Migrations and CRUD for properties and units with validation, status, booking mode. *Refs FR-001, FR-002.*
+- [x] P1-01 (M) Migrations and CRUD for properties and units with validation, status, booking mode. *Refs FR-001, FR-002.*
+  - 0004_catalog migration + Prisma models for properties/units/unit_photos.
+  - API CRUD endpoints with RBAC (`property:*`, `unit:*`) and audit/outbox writes.
 - [ ] P1-02 (M) Photo upload to S3 via signed URL, WebP resize worker, ordering. *FR-003.*
 - [ ] P1-03 (M) Amenities catalogue and filtering fields. 
 - [ ] P1-04 (M) Bulk import (CSV) for properties and units from the real list (open question 1). *AC: dry-run report, then commit.*
