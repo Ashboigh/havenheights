@@ -37,4 +37,11 @@ export class ChannelsController {
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
     return res.send(ical);
   }
+
+  @Post('channels/feeds/:id/sync')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission('booking:manage')
+  syncFeed(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
+    return this.channels.syncImportFeed(auth.tenantId, id);
+  }
 }

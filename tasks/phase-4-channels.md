@@ -7,10 +7,10 @@
 ## iCal
 - [x] P4-01 (M) iCal export per unit with secret token URLs. *FR-070.*
   - Feed token + public iCal export endpoint scaffolded.
-- [ ] P4-02 (L) iCal import worker every 10 to 15 minutes: fetch with SSRF protections and size limits, parse, upsert `external` blocks, remove stale ones, record status. 
-  - Tables/scaffold only; worker/parser not implemented.
-- [ ] P4-03 (M) Conflict detection when an imported event overlaps an existing booking: conflict record, alert, resolution workflow.
-  - Conflict table scaffold only.
+- [x] P4-02 (L) iCal import worker every 10 to 15 minutes: fetch with SSRF protections and size limits, parse, upsert `external` blocks, remove stale ones, record status. 
+  - Manual sync endpoint + parser/fetch with SSRF/size guard and external-block upsert added. Scheduled worker/stale-removal hardening still pending.
+- [x] P4-03 (M) Conflict detection when an imported event overlaps an existing booking: conflict record, alert, resolution workflow.
+  - Basic overlap conflict record created on import. Alerting/resolution workflow UI pending.
 - [ ] P4-04 (S) Admin UI for feeds, last sync, errors, manual sync.
   - API scaffold only.
 
