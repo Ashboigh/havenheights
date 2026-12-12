@@ -479,4 +479,47 @@ export class PaymentsService {
       return { id, status: 'pending', paymentId: input.paymentId, amountMinor: input.amountMinor };
     });
   }
+
+  async approveRefund(tenantId: string, actorId: string | undefined, refundId: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT id, payment_id, amount_minor, status, requested_by FROM refunds WHERE tenant_id=$1::uuid AND id=$2::uuid FOR UPDATE`,
+        tenantId,
+        refundId,
+      );
+      const refund = (rows as any[])[0];
+      if (!refund) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Refund not found' });
+      if (refund.status !== 'pending') return { id: refundId, status: refund.status };
+      if (actorId && refund.requested_by && actorId === refund.requested_by) {
+        throw new BadRequestException({
+          code: 'MAKER_CHECKER_VIOLATION',
+          message: 'Refund approver must be different from requester',
+        });
+      }
+      await tx.$executeRawUnsafe(
+        `UPDATE refunds SET status='approved', approved_by=$3::uuid WHERE tenant_id=$1::uuid AND id=$2::uuid`,
+        tenantId,
+        refundId,
+        actorId ?? null,
+      );
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'refund.approved',
+        entity: 'refund',
+        entityId: refundId,
+        after: { status: 'approved' } as any,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'refund.approved',
+        payload: {
+          refundId,
+          paymentId: refund.payment_id,
+          amountMinor: Number(refund.amount_minor),
+        },
+      });
+      return { id: refundId, status: 'approved' };
+    });
+  }
 }

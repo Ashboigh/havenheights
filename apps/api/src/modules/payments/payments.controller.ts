@@ -47,4 +47,10 @@ export class PaymentsController {
   createRefund(@CurrentAuth() auth: AuthContext, @Body() body: any) {
     return this.payments.createRefund(auth.tenantId, auth.userId, body);
   }
+
+  @Post('refunds/:id/approve')
+  @RequirePermission('booking:manage')
+  approveRefund(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
+    return this.payments.approveRefund(auth.tenantId, auth.userId, id);
+  }
 }
