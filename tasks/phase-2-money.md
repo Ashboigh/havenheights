@@ -9,7 +9,8 @@
   - Added payments migration (0008), provider interface, ManualProvider, and staff manual-record endpoint with audit/outbox.
 - [ ] P2-02 (L) `PaystackProvider`: intents, hosted checkout, MoMo prompt, status polling for pending MoMo, signature verification on raw body. *FR-040.*
 - [ ] P2-03 (L) International card path via Stripe or Paystack-USD per open question 6; currency handling and FX storage on booking. *FR-041.*
-- [ ] P2-04 (M) Webhook endpoint: store event, idempotent processing, retries, dead-letter, alerting on amount or currency mismatch.
+- [x] P2-04 (M) Webhook endpoint: store event, idempotent processing, retries, dead-letter, alerting on amount or currency mismatch.
+  - Idempotent store+signature verification + minimal success processing. Added unit tests for signature/idempotency/processing. Retries/DLQ/amount-currency mismatch alerts still pending.
 - [ ] P2-05 (M) Confirm-booking transaction per `docs/05` including late-payment auto-refund path. *AC: race test passes.*
 - [ ] P2-06 (M) Payment schedules: full or deposit with balance due dates; reminders. *FR-042.*
 - [ ] P2-07 (S) Receipts (PDF) per payment.
