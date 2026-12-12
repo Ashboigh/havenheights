@@ -364,4 +364,119 @@ export class PaymentsService {
     });
     return { verified: true, ...result };
   }
+
+  async listFolio(tenantId: string, bookingId: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT id, booking_id, kind, description, amount_minor, currency, posted_at, business_date FROM folio_items WHERE tenant_id=$1::uuid AND booking_id=$2::uuid ORDER BY posted_at ASC`,
+        tenantId,
+        bookingId,
+      );
+      return (rows as any[]).map((r) => ({ ...r, amountMinor: Number(r.amount_minor) }));
+    });
+  }
+
+  async addFolioItem(
+    tenantId: string,
+    actorId: string | undefined,
+    input: {
+      bookingId: string;
+      kind: string;
+      description: string;
+      amountMinor: number;
+      currency: string;
+      businessDate?: string;
+    },
+  ) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const id = randomUUID();
+      await tx.$executeRawUnsafe(
+        `INSERT INTO folio_items (id,tenant_id,booking_id,kind,description,amount_minor,currency,business_date) VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8::date)`,
+        id,
+        tenantId,
+        input.bookingId,
+        input.kind,
+        input.description,
+        input.amountMinor,
+        input.currency,
+        input.businessDate ?? null,
+      );
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'folio_item.added',
+        entity: 'folio_item',
+        entityId: id,
+        after: input as any,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'folio_item.added',
+        payload: { bookingId: input.bookingId, folioItemId: id, kind: input.kind },
+      });
+      return { id, ...input };
+    });
+  }
+
+  async createRefund(
+    tenantId: string,
+    actorId: string | undefined,
+    input: { paymentId: string; amountMinor: number; reason?: string },
+  ) {
+    if (!input.amountMinor || input.amountMinor <= 0)
+      throw new BadRequestException({
+        code: 'INVALID_AMOUNT',
+        message: 'amountMinor must be positive',
+      });
+    return withTenant(this.db, tenantId, async (tx) => {
+      const payRows = await tx.$queryRawUnsafe(
+        `SELECT id, booking_id, amount_minor, currency, status FROM payments WHERE tenant_id=$1::uuid AND id=$2::uuid FOR UPDATE`,
+        tenantId,
+        input.paymentId,
+      );
+      const payment = (payRows as any[])[0];
+      if (!payment)
+        throw new NotFoundException({ code: 'NOT_FOUND', message: 'Payment not found' });
+      if (input.amountMinor > Number(payment.amount_minor))
+        throw new BadRequestException({
+          code: 'INVALID_AMOUNT',
+          message: 'Refund exceeds payment amount',
+        });
+      const id = randomUUID();
+      await tx.$executeRawUnsafe(
+        `INSERT INTO refunds (id,tenant_id,payment_id,amount_minor,reason,status,requested_by) VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,'pending',$6::uuid)`,
+        id,
+        tenantId,
+        input.paymentId,
+        input.amountMinor,
+        input.reason ?? null,
+        actorId ?? null,
+      );
+      await tx.$executeRawUnsafe(
+        `UPDATE bookings SET refunded_minor = refunded_minor + $3, version=version+1, updated_at=now() WHERE tenant_id=$1::uuid AND id=$2::uuid`,
+        tenantId,
+        payment.booking_id,
+        input.amountMinor,
+      );
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'refund.requested',
+        entity: 'refund',
+        entityId: id,
+        after: { paymentId: input.paymentId, amountMinor: input.amountMinor } as any,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'refund.requested',
+        payload: {
+          refundId: id,
+          paymentId: input.paymentId,
+          bookingId: payment.booking_id,
+          amountMinor: input.amountMinor,
+        },
+      });
+      return { id, status: 'pending', paymentId: input.paymentId, amountMinor: input.amountMinor };
+    });
+  }
 }

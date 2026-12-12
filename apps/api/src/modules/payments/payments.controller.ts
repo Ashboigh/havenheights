@@ -1,5 +1,5 @@
 ﻿/* eslint-disable @typescript-eslint/no-explicit-any */
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 
 import { CurrentAuth, JwtAuthGuard } from '../auth';
 import type { AuthContext } from '../auth';
@@ -28,5 +28,23 @@ export class PaymentsController {
   @RequirePermission('booking:manage')
   verifyPaystack(@CurrentAuth() auth: AuthContext, @Body() body: any) {
     return this.payments.verifyPaystackAndApply(auth.tenantId, auth.userId, body);
+  }
+
+  @Get('bookings/:id/folio')
+  @RequirePermission('booking:read')
+  listFolio(@CurrentAuth() auth: AuthContext, @Param('id') bookingId: string) {
+    return this.payments.listFolio(auth.tenantId, bookingId);
+  }
+
+  @Post('bookings/:id/folio')
+  @RequirePermission('booking:manage')
+  addFolio(@CurrentAuth() auth: AuthContext, @Param('id') bookingId: string, @Body() body: any) {
+    return this.payments.addFolioItem(auth.tenantId, auth.userId, { ...body, bookingId });
+  }
+
+  @Post('refunds')
+  @RequirePermission('booking:manage')
+  createRefund(@CurrentAuth() auth: AuthContext, @Body() body: any) {
+    return this.payments.createRefund(auth.tenantId, auth.userId, body);
   }
 }
