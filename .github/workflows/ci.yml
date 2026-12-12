@@ -59,8 +59,12 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @stayhub/shared build
+      - run: pnpm --filter @stayhub/web build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
 
   integration:
     name: Integration tests
