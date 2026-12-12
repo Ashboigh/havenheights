@@ -1,16 +1,16 @@
 ﻿/* eslint-disable @typescript-eslint/no-explicit-any */
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, UseGuards, Inject } from '@nestjs/common';
 
 import { CurrentAuth, JwtAuthGuard } from '../auth';
 import type { AuthContext } from '../auth';
 import { PermissionsGuard, RequirePermission } from '../rbac';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports
+
 import { PricingService } from './pricing.service';
 
 @Controller()
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class PricingController {
-  constructor(private readonly pricing: PricingService) {}
+  constructor(@Inject(PricingService) private readonly pricing: PricingService) {}
 
   @Post('units/:id/rate-rules')
   @RequirePermission('pricing:manage')

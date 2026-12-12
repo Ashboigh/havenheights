@@ -1,16 +1,26 @@
 ﻿/* eslint-disable @typescript-eslint/no-explicit-any */
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+  Inject,
+} from '@nestjs/common';
 
 import { CurrentAuth, JwtAuthGuard } from '../auth';
 import type { AuthContext } from '../auth';
 import { PermissionsGuard, RequirePermission } from '../rbac';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports
+
 import { OperationsService } from './operations.service';
 
 @Controller()
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class OperationsController {
-  constructor(private readonly ops: OperationsService) {}
+  constructor(@Inject(OperationsService) private readonly ops: OperationsService) {}
 
   @Get('dashboard')
   @RequirePermission('booking:read')

@@ -1,15 +1,15 @@
 ﻿/* eslint-disable @typescript-eslint/no-explicit-any */
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards, Inject } from '@nestjs/common';
 
 import { CurrentAuth, JwtAuthGuard } from '../auth';
 import type { AuthContext } from '../auth';
 import { PermissionsGuard, RequirePermission } from '../rbac';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports
+
 import { BookingsService } from './bookings.service';
 
 @Controller()
 export class BookingsController {
-  constructor(private readonly bookings: BookingsService) {}
+  constructor(@Inject(BookingsService) private readonly bookings: BookingsService) {}
 
   @Get('availability')
   searchAvailability(

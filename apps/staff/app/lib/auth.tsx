@@ -78,9 +78,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     setError(null);
+    const tenantId = process.env.NEXT_PUBLIC_TENANT_ID ?? '01900000-0000-7000-8000-000000000001';
     const res = await apiRequest<LoginResponse>('/auth/login', {
       method: 'POST',
-      body: { email, password },
+      body: { tenant_id: tenantId, email, password },
     });
     const tokens = tokensFromLogin(res);
     const me = await apiRequest<MeResponse>('/auth/me', { token: tokens.accessToken });

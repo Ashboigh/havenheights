@@ -1,12 +1,20 @@
 ﻿/* eslint-disable @typescript-eslint/no-explicit-any */
-import { BadRequestException, Body, Controller, Headers, Param, Post, Req } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Headers,
+  Param,
+  Post,
+  Req,
+  Inject,
+} from '@nestjs/common';
 
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import { WebhooksService } from './webhooks.service';
 
 @Controller('webhooks')
 export class WebhooksController {
-  constructor(private readonly webhooks: WebhooksService) {}
+  constructor(@Inject(WebhooksService) private readonly webhooks: WebhooksService) {}
 
   @Post(':provider')
   async receive(

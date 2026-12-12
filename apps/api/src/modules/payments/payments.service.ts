@@ -6,10 +6,9 @@ import { type PrismaClient, withTenant } from '@stayhub/db';
 import { APP_CONFIG } from '../../config/app-config.module';
 import type { AppConfig } from '../../config/app-config';
 
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import { AuditService } from '../audit';
 import { DATABASE_CLIENT } from '../database';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports
+
 import { OutboxService } from '../outbox';
 import { ManualProvider } from './payment-provider';
 import { PaystackProvider } from './paystack.provider';
@@ -22,8 +21,8 @@ export class PaymentsService {
   constructor(
     @Inject(DATABASE_CLIENT) private readonly db: PrismaClient,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    private readonly audit: AuditService,
-    private readonly outbox: OutboxService,
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(OutboxService) private readonly outbox: OutboxService,
   ) {
     this.paystack = new PaystackProvider(
       this.config.PAYSTACK_BASE_URL,

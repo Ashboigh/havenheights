@@ -5,14 +5,14 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { type PrismaClient } from '@stayhub/db';
 
 import { DATABASE_CLIENT } from '../database';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports
+
 import { PaymentsService } from './payments.service';
 
 @Injectable()
 export class WebhooksService {
   constructor(
     @Inject(DATABASE_CLIENT) private readonly db: PrismaClient,
-    private readonly payments: PaymentsService,
+    @Inject(PaymentsService) private readonly payments: PaymentsService,
   ) {}
 
   verifyPaystackSignature(rawBody: string, signature: string | undefined, secret: string) {

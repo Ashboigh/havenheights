@@ -1,15 +1,15 @@
 ﻿/* eslint-disable @typescript-eslint/no-explicit-any */
-import { Body, Controller, Get, Param, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Res, UseGuards, Inject } from '@nestjs/common';
 
 import { CurrentAuth, JwtAuthGuard } from '../auth';
 import type { AuthContext } from '../auth';
 import { PermissionsGuard, RequirePermission } from '../rbac';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports
+
 import { ChannelsService } from './channels.service';
 
 @Controller()
 export class ChannelsController {
-  constructor(private readonly channels: ChannelsService) {}
+  constructor(@Inject(ChannelsService) private readonly channels: ChannelsService) {}
 
   @Post('channels/feeds')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
