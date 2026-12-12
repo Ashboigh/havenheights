@@ -9,9 +9,18 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <p className="eyebrow">{m.brand}</p>
       <h1>{m.tagline}</h1>
       <p className="lede">{m.lede}</p>
-      <a className="cta" href="#stays">
-        {m.browse}
-      </a>
+      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+        <a className="cta" href={`/${locale}/search`}>
+          {m.browse}
+        </a>
+        <a
+          className="cta"
+          href={`/${locale}/bookings/lookup`}
+          style={{ background: 'transparent', color: 'inherit', border: '1px solid currentColor' }}
+        >
+          Look up booking
+        </a>
+      </div>
 
       <section id="stays" className="placeholder" aria-labelledby="stays-heading">
         <h2 id="stays-heading">Stays</h2>

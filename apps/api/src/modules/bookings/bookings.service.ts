@@ -717,4 +717,18 @@ export class BookingsService {
       };
     });
   }
+
+  async listBookings(tenantId: string, limit = 50) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT b.id, b.reference, b.unit_id, b.guest_id, lower(b.stay)::text as check_in, upper(b.stay)::text as check_out,
+                b.status, b.currency, b.total_minor, b.created_at, g.full_name as guest_name
+         FROM bookings b JOIN guests g ON g.id = b.guest_id
+         WHERE b.tenant_id=$1::uuid ORDER BY b.created_at DESC LIMIT $2`,
+        tenantId,
+        limit,
+      );
+      return (rows as any[]).map((r) => ({ ...r, totalMinor: Number(r.total_minor) }));
+    });
+  }
 }

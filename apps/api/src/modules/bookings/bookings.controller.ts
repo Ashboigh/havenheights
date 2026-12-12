@@ -46,11 +46,28 @@ export class BookingsController {
     });
   }
 
+  @Post('public/bookings')
+  createPublicBooking(@Body() body: any) {
+    return this.bookings.createBooking(body.tenantId, undefined, body);
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Get('bookings')
+  @RequirePermission('booking:read')
+  listBookings(@CurrentAuth() auth: AuthContext) {
+    return this.bookings.listBookings(auth.tenantId);
+  }
+
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Post('bookings')
   @RequirePermission('booking:create')
   createBooking(@CurrentAuth() auth: AuthContext, @Body() body: any) {
     return this.bookings.createBooking(auth.tenantId, auth.userId, body);
+  }
+
+  @Get('public/bookings/:id')
+  getPublicBooking(@Query('tenantId') tenantId: string, @Param('id') id: string) {
+    return this.bookings.getBooking(tenantId, id);
   }
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
