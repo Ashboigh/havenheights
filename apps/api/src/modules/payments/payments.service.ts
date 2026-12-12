@@ -31,6 +31,80 @@ export class PaymentsService {
     );
   }
 
+  private async postPaymentLedger(
+    tx: any,
+    tenantId: string,
+    bookingId: string,
+    paymentId: string,
+    amountMinor: number,
+    currency: string,
+  ) {
+    try {
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT p.company_id FROM bookings b JOIN units u ON u.id=b.unit_id JOIN properties p ON p.id=u.property_id WHERE b.tenant_id=$1::uuid AND b.id=$2::uuid LIMIT 1`,
+        tenantId,
+        bookingId,
+      );
+      const companyId = (rows as any[])[0]?.company_id as string | undefined;
+      if (!companyId) return;
+      const defaults = [
+        { code: '1000', name: 'Cash/Bank', type: 'asset' },
+        { code: '4000', name: 'Booking Revenue', type: 'revenue' },
+      ];
+      for (const a of defaults) {
+        await tx.$executeRawUnsafe(
+          `INSERT INTO ledger_accounts (id,tenant_id,company_id,code,name,type) VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6) ON CONFLICT (company_id, code) DO NOTHING`,
+          randomUUID(),
+          tenantId,
+          companyId,
+          a.code,
+          a.name,
+          a.type,
+        );
+      }
+      const accRows = await tx.$queryRawUnsafe(
+        `SELECT id, code FROM ledger_accounts WHERE tenant_id=$1::uuid AND company_id=$2::uuid AND code IN ('1000','4000')`,
+        tenantId,
+        companyId,
+      );
+      const map = Object.fromEntries((accRows as any[]).map((r: any) => [r.code, r.id as string]));
+      const cash = map['1000'];
+      const revenue = map['4000'];
+      if (!cash || !revenue) return;
+      const journalId = randomUUID();
+      const day = new Date().toISOString().slice(0, 10);
+      await tx.$executeRawUnsafe(
+        `INSERT INTO ledger_entries (id,tenant_id,company_id,journal_id,account_id,direction,amount_minor,currency,booking_id,payment_id,business_date,memo) VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,'D',$6,$7,$8::uuid,$9::uuid,$10::date,$11)`,
+        randomUUID(),
+        tenantId,
+        companyId,
+        journalId,
+        cash,
+        amountMinor,
+        currency,
+        bookingId,
+        paymentId,
+        day,
+        'Payment received',
+      );
+      await tx.$executeRawUnsafe(
+        `INSERT INTO ledger_entries (id,tenant_id,company_id,journal_id,account_id,direction,amount_minor,currency,booking_id,payment_id,business_date,memo) VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,'C',$6,$7,$8::uuid,$9::uuid,$10::date,$11)`,
+        randomUUID(),
+        tenantId,
+        companyId,
+        journalId,
+        revenue,
+        amountMinor,
+        currency,
+        bookingId,
+        paymentId,
+        day,
+        'Booking revenue',
+      );
+    } catch {
+      // P2-22 scaffold: ledger posting is best-effort until chart-of-accounts is accountant-confirmed.
+    }
+  }
   async recordManualPayment(
     tenantId: string,
     actorId: string | undefined,
@@ -520,6 +594,147 @@ export class PaymentsService {
         },
       });
       return { id: refundId, status: 'approved' };
+    });
+  }
+
+  async createSchedule(
+    tenantId: string,
+    input: {
+      bookingId: string;
+      type: 'full' | 'deposit';
+      dueAt: string;
+      amountMinor: number;
+      currency: string;
+    },
+  ) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const id = randomUUID();
+      await tx.$executeRawUnsafe(
+        `INSERT INTO payment_schedules (id,tenant_id,booking_id,type,due_at,amount_minor,currency,status) VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5::timestamptz,$6,$7,'due')`,
+        id,
+        tenantId,
+        input.bookingId,
+        input.type,
+        input.dueAt,
+        input.amountMinor,
+        input.currency,
+      );
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'payment_schedule.created',
+        payload: { scheduleId: id, bookingId: input.bookingId },
+      });
+      return { id, ...input, status: 'due' };
+    });
+  }
+
+  async listSchedules(tenantId: string, bookingId: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT id, booking_id, type, due_at, amount_minor, currency, status FROM payment_schedules WHERE tenant_id=$1::uuid AND booking_id=$2::uuid ORDER BY due_at ASC`,
+        tenantId,
+        bookingId,
+      );
+      return (rows as any[]).map((r: any) => ({
+        ...r,
+        amountMinor: Number(r.amount_minor),
+        dueAt: r.due_at,
+      }));
+    });
+  }
+
+  async createReceipt(tenantId: string, paymentId: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT id FROM payments WHERE tenant_id=$1::uuid AND id=$2::uuid`,
+        tenantId,
+        paymentId,
+      );
+      if (!(rows as any[])[0])
+        throw new NotFoundException({ code: 'NOT_FOUND', message: 'Payment not found' });
+      const id = randomUUID();
+      const receiptNo = `RCP-${Date.now()}-${id.slice(0, 8).toUpperCase()}`;
+      await tx.$executeRawUnsafe(
+        `INSERT INTO receipts (id,tenant_id,payment_id,receipt_no) VALUES ($1::uuid,$2::uuid,$3::uuid,$4) ON CONFLICT (tenant_id, receipt_no) DO NOTHING`,
+        id,
+        tenantId,
+        paymentId,
+        receiptNo,
+      );
+      return { id, paymentId, receiptNo };
+    });
+  }
+
+  async recordDispute(
+    tenantId: string,
+    input: {
+      paymentId?: string;
+      provider: string;
+      providerRef?: string;
+      amountMinor?: number;
+      currency?: string;
+      status: string;
+      reason?: string;
+      raw?: any;
+    },
+  ) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const id = randomUUID();
+      await tx.$executeRawUnsafe(
+        `INSERT INTO disputes (id,tenant_id,payment_id,provider,provider_ref,amount_minor,currency,status,reason,raw) VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8,$9,$10::jsonb)`,
+        id,
+        tenantId,
+        input.paymentId ?? null,
+        input.provider,
+        input.providerRef ?? null,
+        input.amountMinor ?? null,
+        input.currency ?? null,
+        input.status,
+        input.reason ?? null,
+        JSON.stringify(input.raw ?? {}),
+      );
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'dispute.recorded',
+        payload: { disputeId: id, paymentId: input.paymentId ?? null, status: input.status },
+      });
+      return { id, status: input.status };
+    });
+  }
+
+  async reconciliationSummary(tenantId: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.$queryRawUnsafe(
+        `
+        SELECT
+          (SELECT COALESCE(SUM(amount_minor),0) FROM payments WHERE tenant_id=$1::uuid AND status='succeeded') as payments_total,
+          (SELECT COALESCE(SUM(amount_minor),0) FROM refunds WHERE tenant_id=$1::uuid) as refunds_total,
+          (SELECT COUNT(*) FROM webhook_events WHERE processed_at IS NULL) as unprocessed_webhooks,
+          (SELECT COUNT(*) FROM disputes WHERE status NOT IN ('resolved','won','lost')) as open_disputes
+      `,
+        tenantId,
+      );
+      const r: any = (rows as any[])[0] ?? {};
+      return {
+        paymentsTotal: Number(r.payments_total ?? 0),
+        refundsTotal: Number(r.refunds_total ?? 0),
+        unprocessedWebhooks: Number(r.unprocessed_webhooks ?? 0),
+        openDisputes: Number(r.open_disputes ?? 0),
+      };
+    });
+  }
+
+  async nightlyIntegrityCheck(tenantId: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const unbalanced = await tx.$queryRawUnsafe(
+        `
+        SELECT journal_id, currency, SUM(CASE WHEN direction='D' THEN amount_minor ELSE 0 END) as debits, SUM(CASE WHEN direction='C' THEN amount_minor ELSE 0 END) as credits
+        FROM ledger_entries WHERE tenant_id=$1::uuid GROUP BY journal_id, currency
+        HAVING SUM(CASE WHEN direction='D' THEN amount_minor ELSE 0 END) <> SUM(CASE WHEN direction='C' THEN amount_minor ELSE 0 END)
+      `,
+        tenantId,
+      );
+      return { ok: (unbalanced as any[]).length === 0, unbalanced: (unbalanced as any[]).length };
     });
   }
 }

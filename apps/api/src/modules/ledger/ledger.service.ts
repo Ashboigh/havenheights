@@ -1,4 +1,5 @@
-﻿import { randomUUID } from 'node:crypto';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { randomUUID } from 'node:crypto';
 
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { type PrismaClient, withTenant } from '@stayhub/db';
@@ -67,6 +68,36 @@ export class LedgerService {
         );
       }
       return { journalId, lines: input.lines.length };
+    });
+  }
+
+  async ensureDefaultAccounts(tenantId: string, companyId: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const defaults = [
+        { code: '1000', name: 'Cash/Bank', type: 'asset' },
+        { code: '1100', name: 'Accounts Receivable', type: 'asset' },
+        { code: '2000', name: 'Deferred Revenue', type: 'liability' },
+        { code: '2100', name: 'Refunds Payable', type: 'liability' },
+        { code: '4000', name: 'Booking Revenue', type: 'revenue' },
+        { code: '5000', name: 'Payment Processing Fees', type: 'expense' },
+      ];
+      for (const a of defaults) {
+        await (tx as any).$executeRawUnsafe(
+          `INSERT INTO ledger_accounts (id,tenant_id,company_id,code,name,type) VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6) ON CONFLICT (company_id, code) DO NOTHING`,
+          randomUUID(),
+          tenantId,
+          companyId,
+          a.code,
+          a.name,
+          a.type,
+        );
+      }
+      const rows = await (tx as any).$queryRawUnsafe(
+        `SELECT id, code FROM ledger_accounts WHERE tenant_id=$1::uuid AND company_id=$2::uuid`,
+        tenantId,
+        companyId,
+      );
+      return Object.fromEntries((rows as any[]).map((r: any) => [r.code, r.id as string]));
     });
   }
 }

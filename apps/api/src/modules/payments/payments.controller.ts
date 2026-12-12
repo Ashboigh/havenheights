@@ -53,4 +53,44 @@ export class PaymentsController {
   approveRefund(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
     return this.payments.approveRefund(auth.tenantId, auth.userId, id);
   }
+
+  @Post('bookings/:id/payment-schedule')
+  @RequirePermission('booking:manage')
+  createSchedule(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id') bookingId: string,
+    @Body() body: any,
+  ) {
+    return this.payments.createSchedule(auth.tenantId, { ...body, bookingId });
+  }
+
+  @Get('bookings/:id/payment-schedule')
+  @RequirePermission('booking:read')
+  listSchedules(@CurrentAuth() auth: AuthContext, @Param('id') bookingId: string) {
+    return this.payments.listSchedules(auth.tenantId, bookingId);
+  }
+
+  @Post('payments/:id/receipt')
+  @RequirePermission('booking:manage')
+  createReceipt(@CurrentAuth() auth: AuthContext, @Param('id') paymentId: string) {
+    return this.payments.createReceipt(auth.tenantId, paymentId);
+  }
+
+  @Post('disputes')
+  @RequirePermission('booking:manage')
+  recordDispute(@CurrentAuth() auth: AuthContext, @Body() body: any) {
+    return this.payments.recordDispute(auth.tenantId, body);
+  }
+
+  @Get('reports/reconciliation')
+  @RequirePermission('booking:read')
+  reconciliation(@CurrentAuth() auth: AuthContext) {
+    return this.payments.reconciliationSummary(auth.tenantId);
+  }
+
+  @Get('reports/nightly-integrity')
+  @RequirePermission('booking:read')
+  nightlyIntegrity(@CurrentAuth() auth: AuthContext) {
+    return this.payments.nightlyIntegrityCheck(auth.tenantId);
+  }
 }
