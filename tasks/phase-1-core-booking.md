@@ -1,5 +1,7 @@
 # Phase 1: Core Booking (about 8 weeks)
 
+> Owner override (2026-12-12): moved to Phase 2 while P1-44/P1-52 remain open.
+
 **Exit criteria:** a guest can search, quote, book and hold a unit on the guest site with a mock payment; staff can manage properties, units, rates and the calendar; the concurrency suite passes; pricing golden-file tests approved by finance.
 
 ## Organisation and catalogue

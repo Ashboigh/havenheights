@@ -2,8 +2,11 @@
 
 **Exit criteria:** live-sandbox payments by Mobile Money, card and international card confirm bookings via webhook; refunds work with approvals; ledger balances; a simulated month reconciles to provider sandbox data with zero imbalance and no unexplained exceptions.
 
+> Owner override (2026-12-12): start Phase 2 while P1-44/P1-52 remain open; P1 gaps tracked in phase-1.
+
 ## Payment core
-- [ ] P2-01 (M) Provider interface and `ManualProvider` (cash, transfer, manual MoMo) with staff recording. *FR-025, FR-040.*
+- [x] P2-01 (M) Provider interface and `ManualProvider` (cash, transfer, manual MoMo) with staff recording. *FR-025, FR-040.*
+  - Added payments migration (0008), provider interface, ManualProvider, and staff manual-record endpoint with audit/outbox.
 - [ ] P2-02 (L) `PaystackProvider`: intents, hosted checkout, MoMo prompt, status polling for pending MoMo, signature verification on raw body. *FR-040.*
 - [ ] P2-03 (L) International card path via Stripe or Paystack-USD per open question 6; currency handling and FX storage on booking. *FR-041.*
 - [ ] P2-04 (M) Webhook endpoint: store event, idempotent processing, retries, dead-letter, alerting on amount or currency mismatch.

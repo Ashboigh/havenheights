@@ -8,6 +8,7 @@ import { BookingsModule } from './modules/bookings';
 import { CatalogModule } from './modules/catalog';
 import { PricingModule } from './modules/pricing';
 import { GuestsModule } from './modules/guests';
+import { PaymentsModule } from './modules/payments';
 import { DatabaseModule } from './modules/database';
 import { IdempotencyModule } from './modules/idempotency';
 import { OutboxModule } from './modules/outbox';
@@ -28,6 +29,7 @@ import { StorageModule } from './modules/storage';
     BookingsModule,
     PricingModule,
     GuestsModule,
+    PaymentsModule,
   ],
   controllers: [HealthController],
 })
