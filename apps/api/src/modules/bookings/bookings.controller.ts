@@ -59,4 +59,32 @@ export class BookingsController {
   getBooking(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
     return this.bookings.getBooking(auth.tenantId, id);
   }
+
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Post('bookings/:id/cancel')
+  @RequirePermission('booking:cancel')
+  cancelBooking(@CurrentAuth() auth: AuthContext, @Param('id') id: string, @Body() body: any) {
+    return this.bookings.cancelBooking(auth.tenantId, auth.userId, id, body?.reason);
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Post('bookings/:id/confirm')
+  @RequirePermission('booking:confirm')
+  confirmBooking(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
+    return this.bookings.confirmBooking(auth.tenantId, auth.userId, id);
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Post('units/:id/blocks')
+  @RequirePermission('unit:manage')
+  createBlock(@CurrentAuth() auth: AuthContext, @Param('id') unitId: string, @Body() body: any) {
+    return this.bookings.createManualBlock(auth.tenantId, auth.userId, { unitId, ...body });
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Post('bookings/expire-holds')
+  @RequirePermission('booking:manage')
+  expireHolds(@CurrentAuth() auth: AuthContext) {
+    return this.bookings.expireHolds(auth.tenantId);
+  }
 }

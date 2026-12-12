@@ -155,4 +155,49 @@ describe('Bookings (P1-20/21/22)', () => {
     });
     expect(backToBack.status).toBe('PENDING_PAYMENT');
   });
+
+  it('creates and enforces manual block overlap (P1-28)', async () => {
+    const block: any = await service.createManualBlock(tenantId, actorId, {
+      unitId,
+      checkIn: '2026-08-01',
+      checkOut: '2026-08-03',
+      kind: 'maintenance',
+      note: 'Paint',
+    });
+    expect(block.kind).toBe('maintenance');
+    await expect(
+      service.createBooking(tenantId, actorId, {
+        unitId,
+        guestName: 'Blocked',
+        checkIn: '2026-08-02',
+        checkOut: '2026-08-04',
+        adults: 1,
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('cancels a booking and frees availability (P1-27)', async () => {
+    const booking: any = await service.createBooking(tenantId, actorId, {
+      unitId,
+      guestName: 'Cancel Me',
+      checkIn: '2026-09-01',
+      checkOut: '2026-09-02',
+      adults: 1,
+    });
+    const cancelled: any = await service.cancelBooking(
+      tenantId,
+      actorId,
+      booking.id,
+      'guest request',
+    );
+    expect(cancelled.status).toBe('CANCELLED');
+    const rebook: any = await service.createBooking(tenantId, actorId, {
+      unitId,
+      guestName: 'Rebook',
+      checkIn: '2026-09-01',
+      checkOut: '2026-09-02',
+      adults: 1,
+    });
+    expect(rebook.status).toBe('PENDING_PAYMENT');
+  });
 });
