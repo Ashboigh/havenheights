@@ -16,7 +16,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:int": "pnpm db:generate && vitest run --config vitest.integration.config.mjs",
+    "test:int": "pnpm db:generate && pnpm --filter @stayhub/shared build && vitest run --config vitest.integration.config.mjs",
     "db:generate": "pnpm --filter @stayhub/db generate",
     "db:bootstrap": "pnpm --filter @stayhub/db bootstrap",
     "db:migrate": "pnpm --filter @stayhub/db migrate",
