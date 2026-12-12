@@ -122,15 +122,16 @@ describe('Bookings (P1-20/21/22)', () => {
       ),
     );
     const ok = results.filter((r) => r.status === 'fulfilled');
-    const conflicts = results.filter(
+    const rejected = results.filter((r) => r.status === 'rejected') as PromiseRejectedResult[];
+    const unexpected = rejected.filter(
       (r) =>
-        r.status === 'rejected' &&
-        String((r as any).reason?.response?.code ?? (r as any).reason?.message).includes(
+        !String((r as any).reason?.response?.code ?? (r as any).reason?.message).includes(
           'DATES_UNAVAILABLE',
         ),
     );
+    expect(unexpected.map((r) => String((r as any).reason?.message ?? r.reason))).toEqual([]);
     expect(ok).toHaveLength(1);
-    expect(conflicts).toHaveLength(attempts - 1);
+    expect(rejected).toHaveLength(attempts - 1);
   }, 30_000);
 
   it('rejects overlapping but non-identical ranges and allows back-to-back', async () => {
