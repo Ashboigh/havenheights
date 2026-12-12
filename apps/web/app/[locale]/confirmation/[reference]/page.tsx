@@ -1,22 +1,24 @@
 import Link from 'next/link';
 
-export default function ConfirmationPage({
+export default async function ConfirmationPage({
   params,
   searchParams,
 }: {
-  params: { reference: string };
-  searchParams: { bookingId?: string };
+  params: Promise<{ reference: string }>;
+  searchParams: Promise<{ bookingId?: string }>;
 }) {
+  const { reference } = await params;
+  const { bookingId } = await searchParams;
   return (
     <main className="mx-auto max-w-2xl px-4 py-16">
       <p className="text-sm font-medium text-green-700">Booking received</p>
       <h1 className="mt-2 text-3xl font-semibold">Confirmation</h1>
       <div className="mt-6 rounded-xl border p-6">
         <div className="text-sm text-neutral-600">Reference</div>
-        <div className="mt-1 text-2xl font-semibold">{decodeURIComponent(params.reference)}</div>
-        {searchParams.bookingId && (
+        <div className="mt-1 text-2xl font-semibold">{decodeURIComponent(reference)}</div>
+        {bookingId && (
           <div className="mt-4 text-sm text-neutral-600">
-            Booking ID: <span className="font-mono">{searchParams.bookingId}</span>
+            Booking ID: <span className="font-mono">{bookingId}</span>
           </div>
         )}
         <p className="mt-4 text-sm text-neutral-600">

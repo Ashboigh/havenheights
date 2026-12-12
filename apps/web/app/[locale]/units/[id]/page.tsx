@@ -2,13 +2,13 @@
 'use client';
 
 import { useSearchParams, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { api, TENANT_ID } from '../../../lib/api';
 
-export default function UnitPage({ params }: { params: { id: string } }) {
+export default function UnitPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id: unitId } = use(params);
   const search = useSearchParams();
   const router = useRouter();
-  const unitId = params.id;
   const [checkIn, setCheckIn] = useState(search.get('checkIn') ?? '');
   const [checkOut, setCheckOut] = useState(search.get('checkOut') ?? '');
   const [adults, setAdults] = useState(search.get('guests') ?? '2');
