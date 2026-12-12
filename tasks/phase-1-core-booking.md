@@ -63,7 +63,8 @@
   - Mobile-first responsive layouts in new screens; formal 360/390 QA evidence pending.
 - [x] P1-43 (M) Staff booking list, filters, detail view, manual booking form.
   - Minimal bookings list/detail/manual form added in staff app; filters can be expanded.
-- [ ] P1-44 (M) Settings pages: policies, taxes, fees, hold minutes, booking mode.
+- [x] P1-44 (M) Settings pages: policies, taxes, fees, hold minutes, booking mode.
+  - Staff settings page + settings/pricing endpoints added (hold minutes, default booking mode, policies, taxes, fees). UI is minimal.
 
 ## Quality
 - [x] P1-50 (M) Permission tests for every new endpoint; OpenAPI published.

@@ -1,5 +1,5 @@
 ﻿/* eslint-disable @typescript-eslint/no-explicit-any */
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 
 import { CurrentAuth, JwtAuthGuard } from '../auth';
 import type { AuthContext } from '../auth';
@@ -70,5 +70,17 @@ export class PricingController {
   @RequirePermission('pricing:read')
   listPromos(@CurrentAuth() auth: AuthContext) {
     return this.pricing.listPromoCodes(auth.tenantId);
+  }
+
+  @Get('settings')
+  @RequirePermission('pricing:read')
+  getSettings(@CurrentAuth() auth: AuthContext) {
+    return this.pricing.getSettings(auth.tenantId);
+  }
+
+  @Patch('settings')
+  @RequirePermission('pricing:manage')
+  updateSettings(@CurrentAuth() auth: AuthContext, @Body() body: any) {
+    return this.pricing.updateSettings(auth.tenantId, auth.userId, body);
   }
 }

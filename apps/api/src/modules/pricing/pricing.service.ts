@@ -245,4 +245,52 @@ export class PricingService {
       return rows;
     });
   }
+
+  async getSettings(tenantId: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT key, value FROM settings WHERE tenant_id=$1::uuid`,
+        tenantId,
+      );
+      const map: Record<string, any> = {};
+      for (const r of rows as any[]) map[r.key] = r.value;
+      return {
+        holdMinutes: Number(map.hold_minutes ?? 30),
+        defaultBookingMode: String(map.default_booking_mode ?? 'instant'),
+        raw: map,
+      };
+    });
+  }
+
+  async updateSettings(tenantId: string, actorId: string | undefined, input: any) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const entries: Array<[string, any]> = [];
+      if (input.holdMinutes !== undefined)
+        entries.push(['hold_minutes', Number(input.holdMinutes)]);
+      if (input.defaultBookingMode !== undefined)
+        entries.push(['default_booking_mode', String(input.defaultBookingMode)]);
+      for (const [key, value] of entries) {
+        await tx.$executeRawUnsafe(
+          `INSERT INTO settings (tenant_id,key,value,updated_at) VALUES ($1::uuid,$2,$3::jsonb,now()) ON CONFLICT (tenant_id,key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`,
+          tenantId,
+          key,
+          JSON.stringify(value),
+        );
+      }
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'settings.updated',
+        entity: 'settings',
+        entityId: tenantId,
+        after: input as any,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'settings.updated',
+        payload: { keys: entries.map((e) => e[0]) },
+      });
+      return this.getSettings(tenantId);
+    });
+  }
 }
