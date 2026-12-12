@@ -11,6 +11,7 @@ import { GuestsModule } from './modules/guests';
 import { PaymentsModule } from './modules/payments';
 import { LedgerModule } from './modules/ledger';
 import { OperationsModule } from './modules/operations';
+import { ChannelsModule } from './modules/channels';
 import { DatabaseModule } from './modules/database';
 import { IdempotencyModule } from './modules/idempotency';
 import { OutboxModule } from './modules/outbox';
@@ -34,6 +35,7 @@ import { StorageModule } from './modules/storage';
     PaymentsModule,
     LedgerModule,
     OperationsModule,
+    ChannelsModule,
   ],
   controllers: [HealthController],
 })
