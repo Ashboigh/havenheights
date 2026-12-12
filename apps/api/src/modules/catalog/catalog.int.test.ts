@@ -1,4 +1,4 @@
-﻿/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any, boundaries/no-cross-module-deep-import */
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 
@@ -14,8 +14,8 @@ import {
   type PrismaClient,
 } from '@stayhub/db';
 
-import { AuditService } from '../audit';
-import { OutboxService } from '../outbox';
+import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../outbox/outbox.service';
 import { CatalogService } from './catalog.service';
 
 loadRootEnv();
