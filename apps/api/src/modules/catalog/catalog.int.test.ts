@@ -65,6 +65,7 @@ describe('Catalog (P1-01)', () => {
       prisma,
       new AuditService(prisma as any),
       new OutboxService(prisma as any),
+      { getQueue: () => undefined } as any,
     );
   }, 60_000);
 

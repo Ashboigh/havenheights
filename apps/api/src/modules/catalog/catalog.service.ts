@@ -7,6 +7,7 @@ import { type PrismaClient, withTenant } from '@stayhub/db';
 import { AuditService } from '../audit';
 import { DATABASE_CLIENT } from '../database';
 import { OutboxService } from '../outbox';
+import { PhotoWorkerService } from './photo-worker.service';
 
 function timeToString(value: Date): string {
   return value.toISOString().slice(11, 16);
@@ -71,6 +72,7 @@ export class CatalogService {
     @Inject(DATABASE_CLIENT) private readonly db: PrismaClient,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly photos: PhotoWorkerService,
   ) {}
 
   async listProperties(tenantId: string) {
@@ -281,7 +283,8 @@ export class CatalogService {
       height?: number;
     },
   ) {
-    return withTenant(this.db, tenantId, async (tx) => {
+    const queue = this.photos.getQueue();
+    const result = await withTenant(this.db, tenantId, async (tx) => {
       await this.requireUnit(tx, unitId);
       const max = await (tx as any).unitPhoto.findFirst({
         where: { unitId },
@@ -295,7 +298,7 @@ export class CatalogService {
           unitId,
           url: input.publicUrl,
           storageKey: input.key,
-          status: 'ready',
+          status: queue ? 'pending' : 'ready',
           contentType: input.contentType ?? null,
           width: input.width ?? null,
           height: input.height ?? null,
@@ -326,6 +329,14 @@ export class CatalogService {
         createdAt: row.createdAt,
       };
     });
+    if (queue) {
+      await queue.add(
+        'resize',
+        { tenantId, photoId: String(result.id), key: String(result.storageKey) },
+        { jobId: `photo:${String(result.id)}` },
+      );
+    }
+    return result;
   }
 
   async reorderUnitPhotos(
