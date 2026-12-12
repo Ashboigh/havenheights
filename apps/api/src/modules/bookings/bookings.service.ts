@@ -1,0 +1,348 @@
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
+import { randomUUID } from 'node:crypto';
+
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { quoteStay } from '@stayhub/shared';
+import { type PrismaClient, withTenant } from '@stayhub/db';
+
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports
+import { AuditService } from '../audit';
+import { DATABASE_CLIENT } from '../database';
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports
+import { OutboxService } from '../outbox';
+
+function pgDate(date: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date))
+    throw new BadRequestException({ code: 'INVALID_DATE', message: `Invalid date: ${date}` });
+  return date;
+}
+
+function ref() {
+  const n = Date.now().toString(36).toUpperCase();
+  const r = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `BK-${n}-${r}`;
+}
+
+@Injectable()
+export class BookingsService {
+  constructor(
+    @Inject(DATABASE_CLIENT) private readonly db: PrismaClient,
+    private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
+  ) {}
+
+  async quote(
+    tenantId: string,
+    unitId: string,
+    input: {
+      checkIn: string;
+      checkOut: string;
+      adults: number;
+      children?: number;
+      promoCode?: string;
+    },
+  ) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const unit = await (tx as any).unit.findUnique({ where: { id: unitId } });
+      if (!unit) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Unit not found' });
+      const rules = await (tx as any).$queryRawUnsafe(
+        `SELECT id, lower(period)::text as start, upper(period)::text as end, nightly_rate_minor, weekend_rate_minor,
+                min_nights, max_nights, closed_to_arrival, closed_to_departure, priority
+         FROM rate_rules WHERE tenant_id = $1::uuid AND unit_id = $2::uuid`,
+        tenantId,
+        unitId,
+      );
+      const fees = await (tx as any).fee.findMany({ where: { tenantId, active: true } });
+      const taxes = await (tx as any).$queryRawUnsafe(
+        `SELECT id, name, percent::float as percent, applies_to, compound_order, lower(effective)::text as start, upper(effective)::text as end, inclusive
+         FROM tax_rates WHERE tenant_id = $1::uuid`,
+        tenantId,
+      );
+      let promo: any = null;
+      if (input.promoCode) {
+        const rows = await (tx as any).$queryRawUnsafe(
+          `SELECT code, kind, value::float as value, lower(valid)::text as valid_start, upper(valid)::text as valid_end,
+                  min_nights, unit_scope, max_uses, used_count, active
+           FROM promo_codes WHERE tenant_id = $1::uuid AND code = $2`,
+          tenantId,
+          input.promoCode,
+        );
+        promo = rows[0] ?? null;
+      }
+      return quoteStay({
+        unitId,
+        currency: unit.currency,
+        checkIn: pgDate(input.checkIn),
+        checkOut: pgDate(input.checkOut),
+        adults: input.adults,
+        children: input.children ?? 0,
+        baseRateMinor: Number(unit.baseRateMinor),
+        includedGuests: unit.includedGuests,
+        rateRules: (rules as any[]).map((r) => ({
+          id: r.id,
+          start: r.start,
+          end: r.end,
+          nightlyRateMinor: Number(r.nightly_rate_minor),
+          weekendRateMinor: r.weekend_rate_minor == null ? null : Number(r.weekend_rate_minor),
+          minNights: r.min_nights,
+          maxNights: r.max_nights,
+          closedToArrival: r.closed_to_arrival,
+          closedToDeparture: r.closed_to_departure,
+          priority: r.priority,
+        })),
+        fees: (fees as any[]).map((f) => ({
+          id: f.id,
+          name: f.name,
+          calc: f.calc,
+          amountMinor: f.amountMinor == null ? null : Number(f.amountMinor),
+          percent: f.percent == null ? null : Number(f.percent),
+          taxable: f.taxable,
+          active: f.active,
+        })),
+        taxes: (taxes as any[]).map((t) => ({
+          id: t.id,
+          name: t.name,
+          percent: Number(t.percent),
+          appliesTo: t.applies_to,
+          compoundOrder: t.compound_order,
+          start: t.start,
+          end: t.end,
+          inclusive: t.inclusive,
+        })),
+        promo: promo
+          ? {
+              code: promo.code,
+              kind: promo.kind,
+              value: Number(promo.value),
+              validStart: promo.valid_start,
+              validEnd: promo.valid_end,
+              minNights: promo.min_nights,
+              unitScope: promo.unit_scope,
+              maxUses: promo.max_uses,
+              usedCount: promo.used_count,
+              active: promo.active,
+            }
+          : null,
+      });
+    });
+  }
+
+  async checkAvailability(
+    tenantId: string,
+    input: { checkIn: string; checkOut: string; guests?: number },
+  ) {
+    const checkIn = pgDate(input.checkIn);
+    const checkOut = pgDate(input.checkOut);
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await (tx as any).$queryRawUnsafe(
+        `SELECT u.id, u.name, u.property_id, u.max_guests, u.base_rate_minor, u.currency, u.booking_mode, u.status
+         FROM units u
+         WHERE u.tenant_id = $1::uuid
+           AND u.status = 'active'
+           AND ($4::int IS NULL OR u.max_guests >= $4::int)
+           AND NOT EXISTS (
+             SELECT 1 FROM unit_blocks b
+             WHERE b.unit_id = u.id
+               AND b.stay && daterange($2::date, $3::date, '[)')
+               AND (b.kind <> 'hold' OR b.expires_at > now())
+           )
+         ORDER BY u.created_at DESC`,
+        tenantId,
+        checkIn,
+        checkOut,
+        input.guests ?? null,
+      );
+      return (rows as any[]).map((u) => ({
+        id: u.id,
+        name: u.name,
+        propertyId: u.property_id,
+        maxGuests: u.max_guests,
+        baseRateMinor: Number(u.base_rate_minor),
+        currency: u.currency,
+        bookingMode: u.booking_mode,
+        status: u.status,
+      }));
+    });
+  }
+
+  async createBooking(
+    tenantId: string,
+    actorId: string | undefined,
+    input: {
+      unitId: string;
+      guestName: string;
+      guestEmail?: string;
+      guestPhone?: string;
+      checkIn: string;
+      checkOut: string;
+      adults: number;
+      children?: number;
+      promoCode?: string;
+      source?: string;
+      specialRequests?: string;
+      holdMinutes?: number;
+    },
+  ) {
+    const checkIn = pgDate(input.checkIn);
+    const checkOut = pgDate(input.checkOut);
+    const holdMinutes = input.holdMinutes ?? 30;
+    return withTenant(this.db, tenantId, async (tx) => {
+      // free expired overlapping holds
+      await (tx as any).$executeRawUnsafe(
+        `DELETE FROM unit_blocks WHERE tenant_id = $1::uuid AND unit_id = $2::uuid AND kind='hold' AND expires_at < now() AND stay && daterange($3::date,$4::date,'[)')`,
+        tenantId,
+        input.unitId,
+        checkIn,
+        checkOut,
+      );
+
+      const quote = await this.quote(tenantId, input.unitId, {
+        checkIn,
+        checkOut,
+        adults: input.adults,
+        children: input.children,
+        promoCode: input.promoCode,
+      });
+      const unit = await (tx as any).unit.findUnique({ where: { id: input.unitId } });
+      if (!unit) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Unit not found' });
+      if (input.adults + (input.children ?? 0) > unit.maxGuests) {
+        throw new BadRequestException({
+          code: 'GUEST_LIMIT',
+          message: 'Guest count exceeds unit capacity',
+        });
+      }
+
+      const guestId = randomUUID();
+      await (tx as any).guest.create({
+        data: {
+          id: guestId,
+          tenantId,
+          fullName: input.guestName,
+          email: input.guestEmail ?? null,
+          phone: input.guestPhone ?? null,
+        },
+      });
+
+      const bookingId = randomUUID();
+      const reference = ref();
+      const status = unit.bookingMode === 'request' ? 'REQUESTED' : 'PENDING_PAYMENT';
+
+      try {
+        await (tx as any).$executeRawUnsafe(
+          `INSERT INTO bookings (id, tenant_id, reference, unit_id, guest_id, stay, adults, children, status, source, currency,
+             subtotal_minor, tax_minor, total_minor, price_snapshot, policy_snapshot, special_requests, created_by)
+           VALUES ($1::uuid,$2::uuid,$3,$4::uuid,$5::uuid,daterange($6::date,$7::date,'[)'),$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17::jsonb,$18,$19::uuid)`,
+          bookingId,
+          tenantId,
+          reference,
+          input.unitId,
+          guestId,
+          checkIn,
+          checkOut,
+          input.adults,
+          input.children ?? 0,
+          status,
+          input.source ?? 'direct',
+          quote.currency,
+          quote.subtotalMinor,
+          quote.taxMinor,
+          quote.totalMinor,
+          JSON.stringify(quote.snapshot),
+          JSON.stringify({ name: 'default' }),
+          input.specialRequests ?? null,
+          actorId ?? null,
+        );
+        await (tx as any).$executeRawUnsafe(
+          `INSERT INTO unit_blocks (id, tenant_id, unit_id, stay, kind, booking_id, expires_at, created_by)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,daterange($4::date,$5::date,'[)'), 'hold', $6::uuid, now() + ($7 || ' minutes')::interval, $8::uuid)`,
+          randomUUID(),
+          tenantId,
+          input.unitId,
+          checkIn,
+          checkOut,
+          bookingId,
+          String(holdMinutes),
+          actorId ?? null,
+        );
+      } catch (err: any) {
+        if (
+          err?.code === '23P01' ||
+          err?.meta?.code === '23P01' ||
+          String(err?.message).includes('unit_blocks_no_overlap')
+        ) {
+          throw new ConflictException({
+            code: 'DATES_UNAVAILABLE',
+            message: 'Selected dates are not available',
+          });
+        }
+        throw err;
+      }
+
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'booking.created',
+        entity: 'booking',
+        entityId: bookingId,
+        after: { reference, unitId: input.unitId, status } as any,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'booking.created',
+        payload: { bookingId, reference, unitId: input.unitId, status },
+      });
+
+      return {
+        id: bookingId,
+        reference,
+        status,
+        currency: quote.currency,
+        totalMinor: quote.totalMinor,
+        checkIn,
+        checkOut,
+        quote,
+      };
+    });
+  }
+
+  async getBooking(tenantId: string, id: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await (tx as any).$queryRawUnsafe(
+        `SELECT b.id, b.reference, b.unit_id, b.guest_id, lower(b.stay)::text as check_in, upper(b.stay)::text as check_out,
+                b.adults, b.children, b.status, b.source, b.currency, b.subtotal_minor, b.tax_minor, b.total_minor,
+                b.paid_minor, b.refunded_minor, b.special_requests, b.created_at
+         FROM bookings b WHERE b.tenant_id=$1::uuid AND b.id=$2::uuid`,
+        tenantId,
+        id,
+      );
+      const row = (rows as any[])[0];
+      if (!row) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Booking not found' });
+      return {
+        id: row.id,
+        reference: row.reference,
+        unitId: row.unit_id,
+        guestId: row.guest_id,
+        checkIn: row.check_in,
+        checkOut: row.check_out,
+        adults: row.adults,
+        children: row.children,
+        status: row.status,
+        source: row.source,
+        currency: row.currency,
+        subtotalMinor: Number(row.subtotal_minor),
+        taxMinor: Number(row.tax_minor),
+        totalMinor: Number(row.total_minor),
+        paidMinor: Number(row.paid_minor),
+        refundedMinor: Number(row.refunded_minor),
+        specialRequests: row.special_requests,
+        createdAt: row.created_at,
+      };
+    });
+  }
+}

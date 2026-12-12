@@ -1,0 +1,62 @@
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+
+import { CurrentAuth, JwtAuthGuard } from '../auth';
+import type { AuthContext } from '../auth';
+import { PermissionsGuard, RequirePermission } from '../rbac';
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports
+import { BookingsService } from './bookings.service';
+
+@Controller()
+export class BookingsController {
+  constructor(private readonly bookings: BookingsService) {}
+
+  @Get('availability')
+  searchAvailability(
+    @Query('checkIn') checkIn: string,
+    @Query('checkOut') checkOut: string,
+    @Query('guests') guests?: string,
+    @Query('tenantId') tenantId?: string,
+  ) {
+    // Public search for now uses tenantId query; staff path can use auth. Simplified for P1.
+    if (!tenantId) return { error: 'tenantId required' };
+    return this.bookings.checkAvailability(tenantId, {
+      checkIn,
+      checkOut,
+      guests: guests ? Number(guests) : undefined,
+    });
+  }
+
+  @Get('units/:id/quote')
+  quote(
+    @Query('tenantId') tenantId: string,
+    @Param('id') unitId: string,
+    @Query('checkIn') checkIn: string,
+    @Query('checkOut') checkOut: string,
+    @Query('adults') adults: string,
+    @Query('children') children?: string,
+    @Query('promoCode') promoCode?: string,
+  ) {
+    return this.bookings.quote(tenantId, unitId, {
+      checkIn,
+      checkOut,
+      adults: Number(adults ?? 1),
+      children: children ? Number(children) : 0,
+      promoCode,
+    });
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Post('bookings')
+  @RequirePermission('booking:create')
+  createBooking(@CurrentAuth() auth: AuthContext, @Body() body: any) {
+    return this.bookings.createBooking(auth.tenantId, auth.userId, body);
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Get('bookings/:id')
+  @RequirePermission('booking:read')
+  getBooking(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
+    return this.bookings.getBooking(auth.tenantId, id);
+  }
+}
