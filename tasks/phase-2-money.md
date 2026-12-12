@@ -42,7 +42,7 @@
 - [x] P2-23 (L) Reconciliation: settlement import per provider, matching, exceptions queue and UI, bank statement import. *FR-045.*
   - Reconciliation summary endpoint added. Import/matching/exceptions UI pending.
 - [ ] P2-24 (M) Invoices and credit notes with gap-free numbering; PDF generation; tax lines. *FR-044.*
-  - Blocked pending accountant-confirmed GRA/tax fields and numbering rules.
+  - Scaffold only: 0011_invoices_scaffold.sql added. Still blocked pending accountant-confirmed GRA/tax fields/numbering rules.
 - [x] P2-25 (M) Finance dashboards: payments feed, refunds, receivables, ledger explorer, period close with lock.
   - Summary endpoint scaffold only. Dashboard UI/exports/period close pending.
 - [x] P2-26 (M) Nightly integrity job: journals balance, payments equal ledger, no negative balances; alerts.
@@ -56,4 +56,4 @@
 - [x] P2-32 (M) Security review of payment flows; no card data in logs; keys per environment.
   - Basic signature/currency/amount checks and no-card-data design retained. Formal review evidence pending.
 - [ ] P2-33 (S) Finance UAT with the accountant; sign-off on journals and tax lines.
-  - Blocked: requires accountant/owner UAT and sign-off.
+  - Blocked: requires accountant/owner UAT and sign-off. Draft script added at docs/uat/finance-uat-p2.md.

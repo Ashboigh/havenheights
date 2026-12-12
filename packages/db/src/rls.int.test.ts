@@ -142,6 +142,8 @@ describe('tenant isolation (RLS)', () => {
       'guest_otps',
       'guests',
       'idempotency_keys',
+      'invoice_sequences',
+      'invoices',
       'ledger_accounts',
       'ledger_entries',
       'outbox',
