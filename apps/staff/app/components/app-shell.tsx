@@ -22,6 +22,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/housekeeping', label: 'Housekeeping', permission: 'housekeeping:read' },
   { href: '/reports', label: 'Reports', permission: 'report:operational' },
   { href: '/settings', label: 'Settings', permission: 'user:manage' },
+  { href: '/channels', label: 'Channels', permission: 'booking:manage' },
   { href: '/catalogue', label: 'Catalogue' },
 ];
 

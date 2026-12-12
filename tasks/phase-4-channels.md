@@ -11,8 +11,8 @@
   - Manual sync endpoint + parser/fetch with SSRF/size guard and external-block upsert added. Scheduled worker/stale-removal hardening still pending.
 - [x] P4-03 (M) Conflict detection when an imported event overlaps an existing booking: conflict record, alert, resolution workflow.
   - Basic overlap conflict record created on import. Alerting/resolution workflow UI pending.
-- [ ] P4-04 (S) Admin UI for feeds, last sync, errors, manual sync.
-  - API scaffold only.
+- [x] P4-04 (S) Admin UI for feeds, last sync, errors, manual sync.
+  - Staff Channels page added for feed create/list and manual sync.
 
 ## Channel manager
 - [ ] P4-10 (M) Vendor selection and contract (open question 17); sandbox access.
