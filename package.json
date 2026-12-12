@@ -22,7 +22,9 @@
     "db:migrate": "pnpm --filter @stayhub/db migrate",
     "db:migrate:status": "pnpm --filter @stayhub/db migrate:status",
     "db:seed": "pnpm --filter @stayhub/db seed",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs}": [
@@ -37,6 +39,7 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@vitest/coverage-v8": "^5.1.2",
