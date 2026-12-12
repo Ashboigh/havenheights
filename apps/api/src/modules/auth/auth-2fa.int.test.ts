@@ -1,4 +1,4 @@
-import { createHmac, randomUUID } from 'node:crypto';
+﻿import { createHmac, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 
 import type { INestApplication } from '@nestjs/common';
@@ -69,6 +69,7 @@ function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     OUTBOX_DATABASE_URL: adminTestConnectionString,
     OUTBOX_ENABLED: false,
     OUTBOX_POLL_MS: 1000,
+    STORAGE_DRIVER: 'local',
     outboxDatabaseUrl: adminTestConnectionString,
     CORS_ORIGINS: 'http://localhost:3002',
     corsOrigins: ['http://localhost:3002'],

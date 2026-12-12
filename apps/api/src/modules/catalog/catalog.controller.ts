@@ -1,14 +1,19 @@
-﻿import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { CurrentAuth, JwtAuthGuard } from '../auth';
 import type { AuthContext } from '../auth';
 import { PermissionsGuard, RequirePermission } from '../rbac';
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
+import { StorageService } from '../storage';
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import { CatalogService } from './catalog.service';
 import {
+  confirmPhotoSchema,
+  createPhotoUploadSchema,
   createPropertySchema,
   createUnitSchema,
+  reorderPhotosSchema,
   updatePropertySchema,
   updateUnitSchema,
 } from './catalog.schemas';
@@ -16,7 +21,10 @@ import {
 @Controller()
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class CatalogController {
-  constructor(private readonly catalog: CatalogService) {}
+  constructor(
+    private readonly catalog: CatalogService,
+    private readonly storage: StorageService,
+  ) {}
 
   @Get('properties')
   @RequirePermission('property:read')
@@ -78,5 +86,41 @@ export class CatalogController {
     @Body(new ZodValidationPipe(updateUnitSchema)) body: Record<string, unknown>,
   ) {
     return this.catalog.updateUnit(auth.tenantId, auth.userId, id, body);
+  }
+
+  @Get('units/:id/photos')
+  @RequirePermission('unit:read')
+  listUnitPhotos(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
+    return this.catalog.listUnitPhotos(auth.tenantId, id);
+  }
+
+  @Post('units/:id/photos/upload-url')
+  @RequirePermission('unit:manage')
+  createUnitPhotoUpload(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(createPhotoUploadSchema)) body: Record<string, unknown>,
+  ) {
+    return this.storage.createSignedUpload(String(body.fileName), String(body.contentType));
+  }
+
+  @Post('units/:id/photos')
+  @RequirePermission('unit:manage')
+  confirmUnitPhoto(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(confirmPhotoSchema)) body: { key: string; publicUrl: string },
+  ) {
+    return this.catalog.createPhotoUpload(auth.tenantId, auth.userId, id, body);
+  }
+
+  @Patch('units/:id/photos/reorder')
+  @RequirePermission('unit:manage')
+  reorderUnitPhotos(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(reorderPhotosSchema)) body: { photoIds: string[] },
+  ) {
+    return this.catalog.reorderUnitPhotos(auth.tenantId, auth.userId, id, body.photoIds);
   }
 }

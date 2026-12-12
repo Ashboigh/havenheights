@@ -72,6 +72,13 @@ export const envSchema = z.object({
   // Observability (P0-53). Optional; when unset, telemetry is a no-op.
   SENTRY_DSN: z.string().url().optional().or(z.literal('')),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional().or(z.literal('')),
+
+  // Object storage (P1-02). Local mode is used in dev/test when S3 is unset.
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  S3_BUCKET: z.string().optional(),
+  S3_REGION: z.string().optional(),
+  S3_ENDPOINT: z.string().url().optional().or(z.literal('')),
+  STORAGE_PUBLIC_BASE_URL: z.string().url().optional().or(z.literal('')),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {

@@ -9,6 +9,7 @@ import { DatabaseModule } from './modules/database';
 import { IdempotencyModule } from './modules/idempotency';
 import { OutboxModule } from './modules/outbox';
 import { RbacModule } from './modules/rbac';
+import { StorageModule } from './modules/storage';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { RbacModule } from './modules/rbac';
     IdempotencyModule,
     AuthModule,
     RbacModule,
+    StorageModule,
     CatalogModule,
   ],
   controllers: [HealthController],

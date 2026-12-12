@@ -44,3 +44,17 @@ export const createUnitSchema = z.object({
 });
 
 export const updateUnitSchema = createUnitSchema.partial().omit({ propertyId: true });
+
+export const createPhotoUploadSchema = z.object({
+  fileName: z.string().trim().min(1).max(255),
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']).default('image/jpeg'),
+});
+
+export const reorderPhotosSchema = z.object({
+  photoIds: z.array(z.string().uuid()).min(1),
+});
+
+export const confirmPhotoSchema = z.object({
+  key: z.string().trim().min(1),
+  publicUrl: z.string().url(),
+});

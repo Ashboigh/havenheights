@@ -1,4 +1,4 @@
-﻿/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-imports */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-imports */
 import { randomUUID } from 'node:crypto';
 
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
@@ -248,5 +248,116 @@ export class CatalogService {
       });
       return after;
     });
+  }
+  async listUnitPhotos(tenantId: string, unitId: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      await this.requireUnit(tx, unitId);
+      const rows = await (tx as any).unitPhoto.findMany({
+        where: { unitId },
+        orderBy: { sortOrder: 'asc' },
+      });
+      return rows.map((p: any) => ({
+        id: p.id,
+        tenantId: p.tenantId,
+        unitId: p.unitId,
+        url: p.url,
+        sortOrder: p.sortOrder,
+        createdAt: p.createdAt,
+      }));
+    });
+  }
+
+  async createPhotoUpload(
+    tenantId: string,
+    actorId: string | undefined,
+    unitId: string,
+    input: { key: string; publicUrl: string },
+  ) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      await this.requireUnit(tx, unitId);
+      const max = await (tx as any).unitPhoto.findFirst({
+        where: { unitId },
+        orderBy: { sortOrder: 'desc' },
+        select: { sortOrder: true },
+      });
+      const row = await (tx as any).unitPhoto.create({
+        data: {
+          id: randomUUID(),
+          tenantId,
+          unitId,
+          url: input.publicUrl,
+          sortOrder: (max?.sortOrder ?? -1) + 1,
+        },
+      });
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'unit_photo.created',
+        entity: 'unit_photo',
+        entityId: row.id,
+        after: { ...row } as any,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'unit_photo.created',
+        payload: { unitId, photoId: row.id, key: input.key },
+      });
+      return {
+        id: row.id,
+        tenantId: row.tenantId,
+        unitId: row.unitId,
+        url: row.url,
+        sortOrder: row.sortOrder,
+        createdAt: row.createdAt,
+      };
+    });
+  }
+
+  async reorderUnitPhotos(
+    tenantId: string,
+    actorId: string | undefined,
+    unitId: string,
+    photoIds: string[],
+  ) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      await this.requireUnit(tx, unitId);
+      for (let i = 0; i < photoIds.length; i++) {
+        await (tx as any).unitPhoto.updateMany({
+          where: { id: photoIds[i], unitId, tenantId },
+          data: { sortOrder: i },
+        });
+      }
+      const rows = await (tx as any).unitPhoto.findMany({
+        where: { unitId },
+        orderBy: { sortOrder: 'asc' },
+      });
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'unit_photo.reordered',
+        entity: 'unit',
+        entityId: unitId,
+        after: { photoIds } as any,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'unit_photo.reordered',
+        payload: { unitId, photoIds },
+      });
+      return rows.map((p: any) => ({
+        id: p.id,
+        tenantId: p.tenantId,
+        unitId: p.unitId,
+        url: p.url,
+        sortOrder: p.sortOrder,
+        createdAt: p.createdAt,
+      }));
+    });
+  }
+
+  private async requireUnit(tx: any, unitId: string) {
+    const unit = await tx.unit.findUnique({ where: { id: unitId }, select: { id: true } });
+    if (!unit) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Unit not found' });
+    return unit;
   }
 }

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+﻿import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 
 import { Body, Controller, Global, Inject, Module, Post } from '@nestjs/common';
@@ -70,6 +70,7 @@ function testConfig(): AppConfig {
     OUTBOX_DATABASE_URL: adminTestConnectionString,
     OUTBOX_ENABLED: false,
     OUTBOX_POLL_MS: 1000,
+    STORAGE_DRIVER: 'local',
     outboxDatabaseUrl: adminTestConnectionString,
     CORS_ORIGINS: 'http://localhost:3002',
     corsOrigins: ['http://localhost:3002'],
