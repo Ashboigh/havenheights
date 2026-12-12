@@ -138,6 +138,7 @@ describe('tenant isolation (RLS)', () => {
       'fees',
       'folio_items',
       'guest_consents',
+      'guest_otps',
       'guests',
       'idempotency_keys',
       'outbox',
