@@ -523,4 +523,198 @@ export class BookingsService {
       return { expired: ids.length, bookingIds: ids };
     });
   }
+
+  async acceptRequest(tenantId: string, actorId: string | undefined, id: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT id,status,reference FROM bookings WHERE tenant_id=$1::uuid AND id=$2::uuid FOR UPDATE`,
+        tenantId,
+        id,
+      );
+      const booking = (rows as any[])[0];
+      if (!booking)
+        throw new NotFoundException({ code: 'NOT_FOUND', message: 'Booking not found' });
+      if (booking.status !== 'REQUESTED')
+        throw new BadRequestException({
+          code: 'INVALID_STATE',
+          message: 'Booking is not in REQUESTED state',
+        });
+      await tx.$executeRawUnsafe(
+        `UPDATE bookings SET status='PENDING_PAYMENT', version=version+1, updated_at=now() WHERE tenant_id=$1::uuid AND id=$2::uuid`,
+        tenantId,
+        id,
+      );
+      await tx.$executeRawUnsafe(
+        `UPDATE unit_blocks SET expires_at = now() + interval '30 minutes' WHERE tenant_id=$1::uuid AND booking_id=$2::uuid AND kind='hold'`,
+        tenantId,
+        id,
+      );
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'booking.request_accepted',
+        entity: 'booking',
+        entityId: id,
+        after: { status: 'PENDING_PAYMENT' } as any,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'booking.request_accepted',
+        payload: { bookingId: id, reference: booking.reference },
+      });
+      return { id, status: 'PENDING_PAYMENT' };
+    });
+  }
+
+  async declineRequest(tenantId: string, actorId: string | undefined, id: string, reason?: string) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT id,status,reference FROM bookings WHERE tenant_id=$1::uuid AND id=$2::uuid FOR UPDATE`,
+        tenantId,
+        id,
+      );
+      const booking = (rows as any[])[0];
+      if (!booking)
+        throw new NotFoundException({ code: 'NOT_FOUND', message: 'Booking not found' });
+      if (booking.status !== 'REQUESTED')
+        throw new BadRequestException({
+          code: 'INVALID_STATE',
+          message: 'Booking is not in REQUESTED state',
+        });
+      await tx.$executeRawUnsafe(
+        `DELETE FROM unit_blocks WHERE tenant_id=$1::uuid AND booking_id=$2::uuid`,
+        tenantId,
+        id,
+      );
+      await tx.$executeRawUnsafe(
+        `UPDATE bookings SET status='CANCELLED', cancelled_at=now(), cancel_reason=$3, version=version+1, updated_at=now() WHERE tenant_id=$1::uuid AND id=$2::uuid`,
+        tenantId,
+        id,
+        reason ?? 'declined',
+      );
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'booking.request_declined',
+        entity: 'booking',
+        entityId: id,
+        after: { status: 'CANCELLED', reason } as any,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'booking.request_declined',
+        payload: { bookingId: id, reference: booking.reference, reason: reason ?? 'declined' },
+      });
+      return { id, status: 'CANCELLED' };
+    });
+  }
+
+  async modifyBooking(
+    tenantId: string,
+    actorId: string | undefined,
+    id: string,
+    input: { checkIn: string; checkOut: string; adults?: number; children?: number },
+  ) {
+    const checkIn = pgDate(input.checkIn);
+    const checkOut = pgDate(input.checkOut);
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT id,status,reference,unit_id,guest_id,adults,children,currency,total_minor,paid_minor FROM bookings WHERE tenant_id=$1::uuid AND id=$2::uuid FOR UPDATE`,
+        tenantId,
+        id,
+      );
+      const booking = (rows as any[])[0];
+      if (!booking)
+        throw new NotFoundException({ code: 'NOT_FOUND', message: 'Booking not found' });
+      if (!['PENDING_PAYMENT', 'CONFIRMED', 'REQUESTED'].includes(booking.status)) {
+        throw new BadRequestException({
+          code: 'INVALID_STATE',
+          message: 'Booking cannot be modified in current state',
+        });
+      }
+      const adults = input.adults ?? booking.adults;
+      const children = input.children ?? booking.children;
+      const quote = await this.quoteWithTx(tx, tenantId, booking.unit_id, {
+        checkIn,
+        checkOut,
+        adults,
+        children,
+      });
+      // remove old block then reinsert - exclusion constraint protects
+      await tx.$executeRawUnsafe(
+        `DELETE FROM unit_blocks WHERE tenant_id=$1::uuid AND booking_id=$2::uuid`,
+        tenantId,
+        id,
+      );
+      try {
+        await tx.$executeRawUnsafe(
+          `INSERT INTO unit_blocks (id, tenant_id, unit_id, stay, kind, booking_id, expires_at, created_by)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,daterange($4::date,$5::date,'[)'), $6, $7::uuid, $8::timestamptz, $9::uuid)`,
+          randomUUID(),
+          tenantId,
+          booking.unit_id,
+          checkIn,
+          checkOut,
+          booking.status === 'CONFIRMED' ? 'booking' : 'hold',
+          id,
+          booking.status === 'CONFIRMED' ? null : new Date(Date.now() + 30 * 60_000).toISOString(),
+          actorId ?? null,
+        );
+      } catch (err: any) {
+        if (
+          err?.code === '23P01' ||
+          err?.meta?.code === '23P01' ||
+          String(err?.message).includes('unit_blocks_no_overlap')
+        ) {
+          throw new ConflictException({
+            code: 'DATES_UNAVAILABLE',
+            message: 'Selected dates are not available',
+          });
+        }
+        throw err;
+      }
+      await tx.$executeRawUnsafe(
+        `UPDATE bookings SET stay=daterange($3::date,$4::date,'[)'), adults=$5, children=$6, subtotal_minor=$7, tax_minor=$8, total_minor=$9, price_snapshot=$10::jsonb, version=version+1, updated_at=now()
+         WHERE tenant_id=$1::uuid AND id=$2::uuid`,
+        tenantId,
+        id,
+        checkIn,
+        checkOut,
+        adults,
+        children,
+        quote.subtotalMinor,
+        quote.taxMinor,
+        quote.totalMinor,
+        JSON.stringify(quote.snapshot),
+      );
+      const differenceMinor = quote.totalMinor - Number(booking.total_minor);
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'booking.modified',
+        entity: 'booking',
+        entityId: id,
+        after: { checkIn, checkOut, totalMinor: quote.totalMinor, differenceMinor } as any,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'booking.modified',
+        payload: {
+          bookingId: id,
+          reference: booking.reference,
+          checkIn,
+          checkOut,
+          differenceMinor,
+        },
+      });
+      return {
+        id,
+        status: booking.status,
+        checkIn,
+        checkOut,
+        totalMinor: quote.totalMinor,
+        differenceMinor,
+      };
+    });
+  }
 }

@@ -87,4 +87,25 @@ export class BookingsController {
   expireHolds(@CurrentAuth() auth: AuthContext) {
     return this.bookings.expireHolds(auth.tenantId);
   }
+
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Post('bookings/:id/accept')
+  @RequirePermission('booking:manage')
+  acceptRequest(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
+    return this.bookings.acceptRequest(auth.tenantId, auth.userId, id);
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Post('bookings/:id/decline')
+  @RequirePermission('booking:manage')
+  declineRequest(@CurrentAuth() auth: AuthContext, @Param('id') id: string, @Body() body: any) {
+    return this.bookings.declineRequest(auth.tenantId, auth.userId, id, body?.reason);
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Post('bookings/:id/modify')
+  @RequirePermission('booking:manage')
+  modifyBooking(@CurrentAuth() auth: AuthContext, @Param('id') id: string, @Body() body: any) {
+    return this.bookings.modifyBooking(auth.tenantId, auth.userId, id, body);
+  }
 }
