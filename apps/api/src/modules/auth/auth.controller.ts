@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Inject,
   Param,
   Post,
   Req,
@@ -33,12 +34,12 @@ import {
   type TwoFactorCodeInput,
   type TwoFactorVerifyInput,
 } from './auth.schemas';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS DI uses this class at runtime.
+
 import { AuthService, type TwoFactorStatus } from './auth.service';
 import { AllowPendingTwoFactor } from './allow-pending-2fa.decorator';
 import { CurrentAuth } from './current-auth.decorator';
 import { JwtAuthGuard } from './jwt-auth.guard';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS DI uses this class at runtime.
+
 import { RbacService } from '../rbac';
 
 /**
@@ -47,8 +48,8 @@ import { RbacService } from '../rbac';
 @Controller('auth')
 export class AuthController {
   constructor(
-    private readonly auth: AuthService,
-    private readonly rbac: RbacService,
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(RbacService) private readonly rbac: RbacService,
   ) {}
 
   @Post('signup')

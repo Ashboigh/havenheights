@@ -6,7 +6,7 @@ import {
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS DI uses this class at runtime.
+
 import { Reflector } from '@nestjs/core';
 
 import { withTenant, type PrismaClient } from '@stayhub/db';
@@ -16,7 +16,7 @@ import { APP_CONFIG } from '../../config/app-config.module';
 import { DATABASE_CLIENT } from '../database';
 import { ALLOW_PENDING_2FA_KEY } from './allow-pending-2fa.decorator';
 import type { AuthContext, RequestWithAuth } from './auth.types';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS DI uses this class at runtime.
+
 import { TokenService } from './token.service';
 
 /**
@@ -34,8 +34,8 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     @Inject(DATABASE_CLIENT) private readonly db: PrismaClient,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    private readonly tokens: TokenService,
-    private readonly reflector: Reflector,
+    @Inject(TokenService) private readonly tokens: TokenService,
+    @Inject(Reflector) private readonly reflector: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {

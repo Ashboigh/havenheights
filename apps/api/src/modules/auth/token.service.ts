@@ -1,5 +1,5 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS DI uses this class at runtime.
+
 import { JwtService } from '@nestjs/jwt';
 
 import type { AppConfig } from '../../config/app-config';
@@ -30,7 +30,7 @@ interface AccessTokenPayload {
 @Injectable()
 export class TokenService {
   constructor(
-    private readonly jwt: JwtService,
+    @Inject(JwtService) private readonly jwt: JwtService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 

@@ -38,7 +38,7 @@ import {
 } from './refresh-token';
 import type { LoginInput, SignupInput, TwoFactorVerifyInput } from './auth.schemas';
 import { generateRecoveryCodes, generateTotpSecret, verifyTotpCode } from './totp';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS DI uses this class at runtime.
+
 import { TokenService } from './token.service';
 
 /**
@@ -132,7 +132,7 @@ export class AuthService {
   constructor(
     @Inject(DATABASE_CLIENT) private readonly db: PrismaClient,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    private readonly tokens: TokenService,
+    @Inject(TokenService) private readonly tokens: TokenService,
   ) {}
 
   async signup(input: SignupInput, meta: RequestMeta): Promise<AuthResult> {
