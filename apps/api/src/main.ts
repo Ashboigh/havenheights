@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import 'reflect-metadata';
 
 import { AppModule } from './app.module';
@@ -31,6 +32,20 @@ async function bootstrap(): Promise<void> {
 
   const config = app.get<AppConfig>(APP_CONFIG);
   initSentry(config);
+
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Stayhub API')
+    .setDescription('Stayhub booking platform API (P1 draft)')
+    .setVersion('1.0')
+    .addBearerAuth()
+    .build();
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('docs', app, document, {
+    useGlobalPrefix: true,
+    jsonDocumentUrl: 'openapi.json',
+  });
+  SwaggerModule.setup('api/docs', app, document, { jsonDocumentUrl: 'openapi.json' });
+
   app.enableCors({
     origin: config.corsOrigins,
     credentials: false,
