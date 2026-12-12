@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { type PrismaClient, withTenant } from '@stayhub/db';
+import { APP_CONFIG } from '../../config/app-config.module';
+import type { AppConfig } from '../../config/app-config';
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import { AuditService } from '../audit';
@@ -10,16 +12,24 @@ import { DATABASE_CLIENT } from '../database';
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import { OutboxService } from '../outbox';
 import { ManualProvider } from './payment-provider';
+import { PaystackProvider } from './paystack.provider';
 
 @Injectable()
 export class PaymentsService {
   private readonly manual = new ManualProvider();
+  private readonly paystack: PaystackProvider;
 
   constructor(
     @Inject(DATABASE_CLIENT) private readonly db: PrismaClient,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
-  ) {}
+  ) {
+    this.paystack = new PaystackProvider(
+      this.config.PAYSTACK_BASE_URL,
+      this.config.PAYSTACK_SECRET_KEY,
+    );
+  }
 
   async recordManualPayment(
     tenantId: string,
@@ -270,5 +280,88 @@ export class PaymentsService {
         bookingStatus: nextStatus,
       };
     });
+  }
+
+  async createPaystackIntent(
+    tenantId: string,
+    actorId: string | undefined,
+    input: { bookingId: string; amountMinor: number; currency: string; idempotencyKey: string },
+  ) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const bookingRows = await tx.$queryRawUnsafe(
+        `SELECT id,currency,total_minor,paid_minor,status FROM bookings WHERE tenant_id=$1::uuid AND id=$2::uuid FOR UPDATE`,
+        tenantId,
+        input.bookingId,
+      );
+      const booking = (bookingRows as any[])[0];
+      if (!booking)
+        throw new NotFoundException({ code: 'NOT_FOUND', message: 'Booking not found' });
+      if (booking.currency !== input.currency)
+        throw new BadRequestException({ code: 'CURRENCY_MISMATCH', message: 'Currency mismatch' });
+      const intent = await this.paystack.createIntent({
+        tenantId,
+        bookingId: input.bookingId,
+        amountMinor: input.amountMinor,
+        currency: input.currency,
+        idempotencyKey: input.idempotencyKey,
+      });
+      const id = randomUUID();
+      await tx.$executeRawUnsafe(
+        `INSERT INTO payment_intents (id,tenant_id,booking_id,provider,provider_ref,idempotency_key,amount_minor,currency,method,status,checkout_url)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,'paystack',$4,$5,$6,$7,'card',$8,$9)
+         ON CONFLICT (tenant_id,idempotency_key) DO UPDATE SET provider_ref=EXCLUDED.provider_ref, checkout_url=EXCLUDED.checkout_url, status=EXCLUDED.status
+         RETURNING id`,
+        id,
+        tenantId,
+        input.bookingId,
+        intent.providerRef,
+        input.idempotencyKey,
+        input.amountMinor,
+        input.currency,
+        intent.status,
+        intent.checkoutUrl ?? null,
+      );
+      await this.audit.record(tx, {
+        tenantId,
+        actorId,
+        action: 'payment_intent.created',
+        entity: 'payment_intent',
+        entityId: id,
+        after: {
+          bookingId: input.bookingId,
+          provider: 'paystack',
+          amountMinor: input.amountMinor,
+        } as any,
+      });
+      await this.outbox.enqueue(tx, {
+        tenantId,
+        type: 'payment_intent.created',
+        payload: {
+          bookingId: input.bookingId,
+          provider: 'paystack',
+          providerRef: intent.providerRef,
+        },
+      });
+      return { id, ...intent };
+    });
+  }
+
+  async verifyPaystackAndApply(
+    tenantId: string,
+    actorId: string | undefined,
+    input: { bookingId: string; reference: string },
+  ) {
+    const v = await this.paystack.verify(input.reference);
+    if (v.status !== 'success') return { verified: false, status: v.status };
+    const result = await this.applySuccessfulPayment(tenantId, {
+      bookingId: input.bookingId,
+      provider: 'paystack',
+      providerRef: input.reference,
+      method: 'card',
+      amountMinor: v.amountMinor,
+      currency: v.currency,
+      raw: v.raw,
+    });
+    return { verified: true, ...result };
   }
 }

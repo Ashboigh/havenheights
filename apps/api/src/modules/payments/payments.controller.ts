@@ -17,4 +17,16 @@ export class PaymentsController {
   recordManual(@CurrentAuth() auth: AuthContext, @Body() body: any) {
     return this.payments.recordManualPayment(auth.tenantId, auth.userId, body);
   }
+
+  @Post('payments/paystack/initialize')
+  @RequirePermission('booking:manage')
+  createPaystackIntent(@CurrentAuth() auth: AuthContext, @Body() body: any) {
+    return this.payments.createPaystackIntent(auth.tenantId, auth.userId, body);
+  }
+
+  @Post('payments/paystack/verify')
+  @RequirePermission('booking:manage')
+  verifyPaystack(@CurrentAuth() auth: AuthContext, @Body() body: any) {
+    return this.payments.verifyPaystackAndApply(auth.tenantId, auth.userId, body);
+  }
 }
