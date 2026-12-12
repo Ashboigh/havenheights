@@ -731,4 +731,33 @@ export class BookingsService {
       return (rows as any[]).map((r) => ({ ...r, totalMinor: Number(r.total_minor) }));
     });
   }
+
+  async lookupBookingPublic(
+    tenantId: string,
+    input: { reference: string; email?: string; phone?: string },
+  ) {
+    if (!input.reference || (!input.email && !input.phone)) {
+      throw new BadRequestException({
+        code: 'INVALID_INPUT',
+        message: 'reference and email or phone are required',
+      });
+    }
+    return withTenant(this.db, tenantId, async (tx) => {
+      const rows = await tx.$queryRawUnsafe(
+        `SELECT b.id, b.reference, b.status, lower(b.stay)::text as check_in, upper(b.stay)::text as check_out,
+                b.currency, b.total_minor, b.adults, b.children, g.full_name as guest_name
+         FROM bookings b JOIN guests g ON g.id=b.guest_id
+         WHERE b.tenant_id=$1::uuid AND b.reference=$2
+           AND (($3::text IS NOT NULL AND lower(g.email)=lower($3)) OR ($4::text IS NOT NULL AND g.phone=$4))
+         LIMIT 1`,
+        tenantId,
+        input.reference,
+        input.email ?? null,
+        input.phone ?? null,
+      );
+      const row = (rows as any[])[0];
+      if (!row) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Booking not found' });
+      return { ...row, totalMinor: Number(row.total_minor) };
+    });
+  }
 }

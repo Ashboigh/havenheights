@@ -1,147 +1,354 @@
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 'use client';
 
-import { useState } from 'react';
-
-import {
-  Button,
-  Checkbox,
-  DataTable,
-  EmptyState,
-  Field,
-  Heading,
-  Input,
-  LoadingState,
-  Modal,
-  MutedText,
-  Select,
-  Skeleton,
-  Text,
-  Textarea,
-  ToastViewport,
-  useToasts,
-} from '@stayhub/ui';
-
-const rows = [
-  { id: 'u1', name: 'Kumasi Suite', status: 'Ready', rate: 'GHS 1,200.00' },
-  { id: 'u2', name: 'Accra Loft', status: 'Occupied', rate: 'GHS 950.00' },
-];
+import { useEffect, useState } from 'react';
+import { AppShell } from '../components/app-shell';
+import { apiRequest } from '../lib/api';
+import { useAuth } from '../lib/auth';
 
 export default function CataloguePage() {
-  const [modalOpen, setModalOpen] = useState(false);
-  const { toasts, pushToast } = useToasts();
+  const { state } = useAuth();
+  const token = state?.tokens?.accessToken;
+  const [properties, setProperties] = useState<any[]>([]);
+  const [units, setUnits] = useState<any[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [prop, setProp] = useState({
+    companyId: '',
+    name: '',
+    city: '',
+    address: '',
+    timezone: 'Africa/Accra',
+  });
+  const [unit, setUnit] = useState({
+    propertyId: '',
+    name: '',
+    unitType: 'apartment',
+    maxGuests: '2',
+    baseRateMinor: '10000',
+    currency: 'GHS',
+    bookingMode: 'instant',
+  });
+  const [rate, setRate] = useState({
+    unitId: '',
+    start: '',
+    end: '',
+    nightlyRateMinor: '10000',
+    weekendRateMinor: '',
+    minNights: '1',
+  });
+
+  async function load() {
+    if (!token) return;
+    try {
+      const [p, u] = await Promise.all([
+        apiRequest<any[]>('/properties', { token }),
+        apiRequest<any[]>('/units', { token }),
+      ]);
+      setProperties(Array.isArray(p) ? p : []);
+      setUnits(Array.isArray(u) ? u : []);
+      if (Array.isArray(p) && p[0]) {
+        setProp((f) => ({ ...f, companyId: f.companyId || p[0].companyId || '' }));
+        setUnit((f) => ({ ...f, propertyId: f.propertyId || p[0].id || '' }));
+      }
+      if (Array.isArray(u) && u[0]) setRate((f) => ({ ...f, unitId: f.unitId || u[0].id || '' }));
+    } catch (e: any) {
+      setError(e.message);
+    }
+  }
+  useEffect(() => {
+    void load();
+  }, [token]);
+
+  async function createProperty(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token) return;
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest('/properties', { method: 'POST', token, body: { ...prop, country: 'GH' } });
+      setProp({
+        companyId: prop.companyId,
+        name: '',
+        city: '',
+        address: '',
+        timezone: 'Africa/Accra',
+      });
+      await load();
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function createUnit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token) return;
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest('/units', {
+        method: 'POST',
+        token,
+        body: {
+          ...unit,
+          maxGuests: Number(unit.maxGuests),
+          baseRateMinor: Number(unit.baseRateMinor),
+          amenities: [],
+        },
+      });
+      setUnit((f) => ({ ...f, name: '' }));
+      await load();
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function createRate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token) return;
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(`/units/${rate.unitId}/rate-rules`, {
+        method: 'POST',
+        token,
+        body: {
+          start: rate.start,
+          end: rate.end,
+          nightlyRateMinor: Number(rate.nightlyRateMinor),
+          weekendRateMinor: rate.weekendRateMinor ? Number(rate.weekendRateMinor) : undefined,
+          minNights: rate.minNights ? Number(rate.minNights) : undefined,
+          priority: 0,
+        },
+      });
+      setRate((f) => ({ ...f, start: '', end: '' }));
+      await load();
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <main className="shell sh-ui" style={{ maxWidth: 1100 }}>
-      <p className="eyebrow">P0-40</p>
-      <Heading level={1}>Design system catalogue</Heading>
-      <MutedText style={{ marginTop: 8, marginBottom: 24 }}>
-        Light-theme tokens and base components for Stayhub staff and guest apps.
-      </MutedText>
-
-      <section className="card" style={{ marginBottom: 16 }}>
-        <Heading level={2}>Typography</Heading>
-        <div style={{ marginTop: 12, display: 'grid', gap: 8 }}>
-          <Heading level={1}>Heading 1</Heading>
-          <Heading level={2}>Heading 2</Heading>
-          <Heading level={3}>Heading 3</Heading>
-          <Text>Body text for general content.</Text>
-          <MutedText>Muted text for secondary information.</MutedText>
+    <AppShell>
+      <main className="page">
+        <p className="eyebrow">Setup</p>
+        <h1>Properties, units & rates</h1>
+        <p className="sh-text-muted" style={{ marginTop: 8, marginBottom: 24 }}>
+          Manage catalog and pricing for Haven Heights.
+        </p>
+        {error && (
+          <p className="sh-error" style={{ marginBottom: 16 }}>
+            {error}
+          </p>
+        )}
+        <div className="cards" style={{ alignItems: 'start' }}>
+          <section className="card">
+            <h2>Create property</h2>
+            <form onSubmit={createProperty} style={{ display: 'grid', gap: 10 }}>
+              <label className="sh-label">
+                Company ID
+                <input
+                  className="sh-input"
+                  value={prop.companyId}
+                  onChange={(e) => setProp({ ...prop, companyId: e.target.value })}
+                  placeholder="company uuid"
+                  required
+                />
+              </label>
+              <label className="sh-label">
+                Name
+                <input
+                  className="sh-input"
+                  value={prop.name}
+                  onChange={(e) => setProp({ ...prop, name: e.target.value })}
+                  required
+                />
+              </label>
+              <label className="sh-label">
+                City
+                <input
+                  className="sh-input"
+                  value={prop.city}
+                  onChange={(e) => setProp({ ...prop, city: e.target.value })}
+                />
+              </label>
+              <label className="sh-label">
+                Address
+                <input
+                  className="sh-input"
+                  value={prop.address}
+                  onChange={(e) => setProp({ ...prop, address: e.target.value })}
+                />
+              </label>
+              <button className="sh-button" disabled={busy} type="submit">
+                Save property
+              </button>
+            </form>
+          </section>
+          <section className="card">
+            <h2>Create unit</h2>
+            <form onSubmit={createUnit} style={{ display: 'grid', gap: 10 }}>
+              <label className="sh-label">
+                Property
+                <select
+                  className="sh-select"
+                  value={unit.propertyId}
+                  onChange={(e) => setUnit({ ...unit, propertyId: e.target.value })}
+                >
+                  {properties.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="sh-label">
+                Name
+                <input
+                  className="sh-input"
+                  value={unit.name}
+                  onChange={(e) => setUnit({ ...unit, name: e.target.value })}
+                  required
+                />
+              </label>
+              <label className="sh-label">
+                Type
+                <input
+                  className="sh-input"
+                  value={unit.unitType}
+                  onChange={(e) => setUnit({ ...unit, unitType: e.target.value })}
+                />
+              </label>
+              <label className="sh-label">
+                Max guests
+                <input
+                  className="sh-input"
+                  type="number"
+                  min="1"
+                  value={unit.maxGuests}
+                  onChange={(e) => setUnit({ ...unit, maxGuests: e.target.value })}
+                />
+              </label>
+              <label className="sh-label">
+                Base rate (minor)
+                <input
+                  className="sh-input"
+                  type="number"
+                  min="0"
+                  value={unit.baseRateMinor}
+                  onChange={(e) => setUnit({ ...unit, baseRateMinor: e.target.value })}
+                />
+              </label>
+              <label className="sh-label">
+                Mode
+                <select
+                  className="sh-select"
+                  value={unit.bookingMode}
+                  onChange={(e) => setUnit({ ...unit, bookingMode: e.target.value })}
+                >
+                  <option value="instant">instant</option>
+                  <option value="request">request</option>
+                </select>
+              </label>
+              <button className="sh-button" disabled={busy || !unit.propertyId} type="submit">
+                Save unit
+              </button>
+            </form>
+          </section>
+          <section className="card">
+            <h2>Add rate rule</h2>
+            <form onSubmit={createRate} style={{ display: 'grid', gap: 10 }}>
+              <label className="sh-label">
+                Unit
+                <select
+                  className="sh-select"
+                  value={rate.unitId}
+                  onChange={(e) => setRate({ ...rate, unitId: e.target.value })}
+                >
+                  {units.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="sh-label">
+                Start
+                <input
+                  className="sh-input"
+                  type="date"
+                  value={rate.start}
+                  onChange={(e) => setRate({ ...rate, start: e.target.value })}
+                  required
+                />
+              </label>
+              <label className="sh-label">
+                End (exclusive)
+                <input
+                  className="sh-input"
+                  type="date"
+                  value={rate.end}
+                  onChange={(e) => setRate({ ...rate, end: e.target.value })}
+                  required
+                />
+              </label>
+              <label className="sh-label">
+                Nightly rate (minor)
+                <input
+                  className="sh-input"
+                  type="number"
+                  min="0"
+                  value={rate.nightlyRateMinor}
+                  onChange={(e) => setRate({ ...rate, nightlyRateMinor: e.target.value })}
+                  required
+                />
+              </label>
+              <label className="sh-label">
+                Weekend rate (minor)
+                <input
+                  className="sh-input"
+                  type="number"
+                  min="0"
+                  value={rate.weekendRateMinor}
+                  onChange={(e) => setRate({ ...rate, weekendRateMinor: e.target.value })}
+                />
+              </label>
+              <button className="sh-button" disabled={busy || !rate.unitId} type="submit">
+                Save rate
+              </button>
+            </form>
+          </section>
         </div>
-      </section>
-
-      <section className="card" style={{ marginBottom: 16 }}>
-        <Heading level={2}>Buttons</Heading>
-        <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Button>Primary</Button>
-          <Button variant="secondary">Secondary</Button>
-          <Button variant="danger">Danger</Button>
-          <Button variant="ghost">Ghost</Button>
-          <Button size="sm">Small</Button>
-          <Button disabled>Disabled</Button>
+        <div className="cards" style={{ marginTop: 16 }}>
+          <section className="card">
+            <h2>Properties</h2>
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {properties.map((p) => (
+                <li key={p.id}>
+                  {p.name} <span className="sh-text-muted">({p.city ?? 'â€”'})</span>
+                </li>
+              ))}
+              {properties.length === 0 && <li className="sh-text-muted">No properties yet.</li>}
+            </ul>
+          </section>
+          <section className="card" style={{ gridColumn: 'span 2' }}>
+            <h2>Units</h2>
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {units.map((u) => (
+                <li key={u.id}>
+                  {u.name} â€” {u.currency} {(Number(u.baseRateMinor) / 100).toFixed(2)}/night, max{' '}
+                  {u.maxGuests}, {u.bookingMode}
+                </li>
+              ))}
+              {units.length === 0 && <li className="sh-text-muted">No units yet.</li>}
+            </ul>
+          </section>
         </div>
-      </section>
-
-      <section className="card" style={{ marginBottom: 16 }}>
-        <Heading level={2}>Forms</Heading>
-        <div style={{ marginTop: 12, display: 'grid', gap: 4, maxWidth: 520 }}>
-          <Field label="Guest name" htmlFor="guest-name" help="As shown on ID.">
-            <Input id="guest-name" placeholder="Ama Mensah" />
-          </Field>
-          <Field label="Unit type" htmlFor="unit-type">
-            <Select id="unit-type" defaultValue="suite">
-              <option value="suite">Suite</option>
-              <option value="studio">Studio</option>
-            </Select>
-          </Field>
-          <Field label="Notes" htmlFor="notes" error="Notes are required for maintenance blocks.">
-            <Textarea id="notes" hasError defaultValue="" />
-          </Field>
-          <Checkbox label="Send confirmation email" defaultChecked />
-        </div>
-      </section>
-
-      <section className="card" style={{ marginBottom: 16 }}>
-        <Heading level={2}>Table</Heading>
-        <div style={{ marginTop: 12 }}>
-          <DataTable
-            columns={[
-              { key: 'name', header: 'Unit', render: (r) => r.name },
-              { key: 'status', header: 'Status', render: (r) => r.status },
-              { key: 'rate', header: 'Rate', render: (r) => r.rate },
-            ]}
-            rows={rows}
-            rowKey={(r) => r.id}
-          />
-        </div>
-      </section>
-
-      <section className="card" style={{ marginBottom: 16 }}>
-        <Heading level={2}>Modal and toasts</Heading>
-        <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Button onClick={() => setModalOpen(true)}>Open modal</Button>
-          <Button
-            variant="secondary"
-            onClick={() =>
-              pushToast({ tone: 'success', title: 'Saved', message: 'Booking updated.' })
-            }
-          >
-            Push toast
-          </Button>
-        </div>
-        <Modal
-          open={modalOpen}
-          title="Confirm action"
-          onClose={() => setModalOpen(false)}
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setModalOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={() => setModalOpen(false)}>Confirm</Button>
-            </>
-          }
-        >
-          <Text>Modals are used for confirmations and focused tasks.</Text>
-        </Modal>
-        <ToastViewport toasts={toasts} />
-      </section>
-
-      <section className="card" style={{ marginBottom: 16 }}>
-        <Heading level={2}>Empty and loading states</Heading>
-        <div style={{ marginTop: 12, display: 'grid', gap: 16 }}>
-          <EmptyState
-            title="No bookings yet"
-            body="New reservations will appear here once guests book."
-            action={<Button size="sm">Create booking</Button>}
-          />
-          <LoadingState label="Loading bookings…" />
-          <div style={{ display: 'grid', gap: 8 }}>
-            <Skeleton style={{ height: 16, width: '60%' }} />
-            <Skeleton style={{ height: 16, width: '90%' }} />
-            <Skeleton style={{ height: 16, width: '75%' }} />
-          </div>
-        </div>
-      </section>
-    </main>
+      </main>
+    </AppShell>
   );
 }

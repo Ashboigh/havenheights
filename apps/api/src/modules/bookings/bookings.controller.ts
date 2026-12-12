@@ -65,9 +65,13 @@ export class BookingsController {
     return this.bookings.createBooking(auth.tenantId, auth.userId, body);
   }
 
-  @Get('public/bookings/:id')
-  getPublicBooking(@Query('tenantId') tenantId: string, @Param('id') id: string) {
-    return this.bookings.getBooking(tenantId, id);
+  @Post('public/bookings/lookup')
+  lookupPublicBooking(@Body() body: any) {
+    return this.bookings.lookupBookingPublic(body.tenantId, {
+      reference: body.reference,
+      email: body.email,
+      phone: body.phone,
+    });
   }
 
   @UseGuards(JwtAuthGuard, PermissionsGuard)
