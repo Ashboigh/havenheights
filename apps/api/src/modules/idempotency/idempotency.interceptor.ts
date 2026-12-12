@@ -11,7 +11,7 @@ import {
   type ExecutionContext,
   type NestInterceptor,
 } from '@nestjs/common';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- NestJS DI uses this class at runtime.
+
 import { Reflector } from '@nestjs/core';
 import type { Observable } from 'rxjs';
 import { of, throwError } from 'rxjs';
@@ -38,7 +38,7 @@ interface RequestLike extends RequestWithAuth {
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
   constructor(
-    private readonly reflector: Reflector,
+    @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(DATABASE_CLIENT) private readonly db: PrismaClient,
   ) {}
 
