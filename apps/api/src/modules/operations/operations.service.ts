@@ -89,4 +89,81 @@ export class OperationsService {
       );
     });
   }
+
+  async updateHousekeepingTask(tenantId: string, id: string, input: any) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      await tx.$executeRawUnsafe(
+        `UPDATE housekeeping_tasks SET status=COALESCE($3,status), assignee_id=COALESCE($4::uuid,assignee_id), notes=COALESCE($5,notes), completed_at=CASE WHEN COALESCE($3,status)='completed' THEN now() ELSE completed_at END WHERE tenant_id=$1::uuid AND id=$2::uuid`,
+        tenantId,
+        id,
+        input.status ?? null,
+        input.assigneeId ?? null,
+        input.notes ?? null,
+      );
+      return { id, status: input.status ?? 'updated' };
+    });
+  }
+
+  async updateWorkOrder(tenantId: string, id: string, input: any) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      await tx.$executeRawUnsafe(
+        `UPDATE work_orders SET status=COALESCE($3,status), assignee_id=COALESCE($4::uuid,assignee_id), description=COALESCE($5,description), updated_at=now() WHERE tenant_id=$1::uuid AND id=$2::uuid`,
+        tenantId,
+        id,
+        input.status ?? null,
+        input.assigneeId ?? null,
+        input.description ?? null,
+      );
+      return { id, status: input.status ?? 'updated' };
+    });
+  }
+
+  async runNightAudit(tenantId: string, input: { propertyId: string; businessDate: string }) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const id = randomUUID();
+      const reportRows = await tx.$queryRawUnsafe(
+        `
+        SELECT
+          COUNT(*) FILTER (WHERE status='CONFIRMED' AND lower(stay)=$3::date) as arrivals,
+          COUNT(*) FILTER (WHERE status='CONFIRMED' AND upper(stay)=$3::date) as departures,
+          COUNT(*) FILTER (WHERE status='PENDING_PAYMENT' AND created_at < now() - interval '30 minutes') as expired_holds
+        FROM bookings WHERE tenant_id=$1::uuid`,
+        tenantId,
+        input.propertyId,
+        input.businessDate,
+      );
+      const report = (reportRows as any[])[0] ?? {};
+      await tx.$executeRawUnsafe(
+        `INSERT INTO night_audits (id,tenant_id,property_id,business_date,status,report,closed_at) VALUES ($1::uuid,$2::uuid,$3::uuid,$4::date,'closed',$5::jsonb,now()) ON CONFLICT (property_id, business_date) DO UPDATE SET status='closed', report=EXCLUDED.report, closed_at=now()`,
+        id,
+        tenantId,
+        input.propertyId,
+        input.businessDate,
+        JSON.stringify(report),
+      );
+      return {
+        propertyId: input.propertyId,
+        businessDate: input.businessDate,
+        status: 'closed',
+        report,
+      };
+    });
+  }
+
+  async queueNotification(tenantId: string, input: any) {
+    return withTenant(this.db, tenantId, async (tx) => {
+      const id = randomUUID();
+      await tx.$executeRawUnsafe(
+        `INSERT INTO notifications (id,tenant_id,channel,template,recipient,payload,status,scheduled_at) VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6::jsonb,'queued',$7::timestamptz)`,
+        id,
+        tenantId,
+        input.channel,
+        input.template,
+        input.recipient,
+        JSON.stringify(input.payload ?? {}),
+        input.scheduledAt ?? null,
+      );
+      return { id, status: 'queued' };
+    });
+  }
 }

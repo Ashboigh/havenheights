@@ -1,5 +1,5 @@
 ﻿/* eslint-disable @typescript-eslint/no-explicit-any */
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 
 import { CurrentAuth, JwtAuthGuard } from '../auth';
 import type { AuthContext } from '../auth';
@@ -40,5 +40,29 @@ export class OperationsController {
   @RequirePermission('booking:read')
   listWorkOrders(@CurrentAuth() auth: AuthContext) {
     return this.ops.listWorkOrders(auth.tenantId);
+  }
+
+  @Patch('housekeeping/tasks/:id')
+  @RequirePermission('booking:manage')
+  updateTask(@CurrentAuth() auth: AuthContext, @Param('id') id: string, @Body() body: any) {
+    return this.ops.updateHousekeepingTask(auth.tenantId, id, body);
+  }
+
+  @Patch('work-orders/:id')
+  @RequirePermission('booking:manage')
+  updateWorkOrder(@CurrentAuth() auth: AuthContext, @Param('id') id: string, @Body() body: any) {
+    return this.ops.updateWorkOrder(auth.tenantId, id, body);
+  }
+
+  @Post('night-audit/run')
+  @RequirePermission('booking:manage')
+  runNightAudit(@CurrentAuth() auth: AuthContext, @Body() body: any) {
+    return this.ops.runNightAudit(auth.tenantId, body);
+  }
+
+  @Post('notifications')
+  @RequirePermission('booking:manage')
+  queueNotification(@CurrentAuth() auth: AuthContext, @Body() body: any) {
+    return this.ops.queueNotification(auth.tenantId, body);
   }
 }
