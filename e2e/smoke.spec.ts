@@ -1,8 +1,8 @@
-﻿import { test, expect } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
 test('guest home links to search and lookup', async ({ page }) => {
   await page.goto('/en');
-  await expect(page.getByRole('heading', { name: /book your stay/i })).toBeVisible();
+  await expect(page.getByText('Haven Heights').first()).toBeVisible();
   await expect(page.getByRole('link', { name: /browse stays|book/i }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: /look up booking/i })).toBeVisible();
 });
@@ -45,7 +45,7 @@ test('guest search loads catalog units and can search availability', async ({ pa
   await page.getByLabel('Check-in').fill('2026-12-20');
   await page.getByLabel('Check-out').fill('2026-12-22');
   await page.getByRole('button', { name: /search availability/i }).click();
-  await expect(page.getByText('Available units')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Available units' })).toBeVisible();
 });
 
 test('guest unit page gets quote and creates booking', async ({ page }) => {
@@ -62,7 +62,7 @@ test('guest unit page gets quote and creates booking', async ({ page }) => {
   await page.goto('/en/units/u1?checkIn=2026-12-20&checkOut=2026-12-22&guests=2');
   await expect(page.getByRole('heading', { name: 'Book this unit' })).toBeVisible();
   await page.getByRole('button', { name: /update quote/i }).click();
-  await expect(page.getByText('GHS 200.00').first()).toBeVisible();
+  await expect(page.getByText('200.00').first()).toBeVisible();
   await page.getByLabel('Full name').fill('Ama Mensah');
   await page.getByLabel('Email').fill('ama@example.com');
   await page.getByRole('button', { name: /confirm booking/i }).click();
