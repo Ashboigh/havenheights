@@ -11,7 +11,8 @@
   - BullMQ + sharp WebP resize worker; photo metadata/status in DB.
 - [x] P1-03 (M) Amenities catalogue and filtering fields.
   - Amenities catalogue endpoint and unit amenity filter. 
-- [ ] P1-04 (M) Bulk import (CSV) for properties and units from the real list (open question 1). *AC: dry-run report, then commit.*
+- [x] P1-04 (M) Bulk import (CSV) for properties and units from the real list (open question 1). *AC: dry-run report, then commit.*
+  - CSV import endpoint with dry-run report and commit mode.
 
 ## Rates and policies
 - [ ] P1-10 (L) Rate rules: base, date-range overrides, weekend rates, min/max nights, closed-to-arrival/departure; admin UI with calendar grid. *FR-030.*

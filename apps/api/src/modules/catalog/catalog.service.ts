@@ -391,4 +391,172 @@ export class CatalogService {
     if (!unit) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Unit not found' });
     return unit;
   }
+
+  async importPropertiesUnitsCsv(
+    tenantId: string,
+    actorId: string | undefined,
+    csv: string,
+    dryRun: boolean,
+  ) {
+    const lines = csv
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length < 2)
+      return {
+        dryRun,
+        rows: 0,
+        createdProperties: 0,
+        createdUnits: 0,
+        errors: ['CSV must include header and at least one row'],
+      };
+    const header = lines[0].split(',').map((h) => h.trim().toLowerCase());
+    const idx = (name: string) => header.indexOf(name);
+    const req = [
+      'property_name',
+      'unit_name',
+      'unit_type',
+      'max_guests',
+      'base_rate_minor',
+      'currency',
+    ];
+    const missing = req.filter((r) => idx(r) < 0);
+    if (missing.length)
+      return {
+        dryRun,
+        rows: 0,
+        createdProperties: 0,
+        createdUnits: 0,
+        errors: [`Missing columns: ${missing.join(', ')}`],
+      };
+    const report: any = {
+      dryRun,
+      rows: lines.length - 1,
+      createdProperties: 0,
+      createdUnits: 0,
+      errors: [] as string[],
+      items: [] as any[],
+    };
+    const parsed = lines.slice(1).map((line, i) => {
+      const cols = line.split(',').map((c) => c.trim());
+      const get = (n: string) => {
+        const j = idx(n);
+        return j >= 0 ? (cols[j] ?? '') : '';
+      };
+      return {
+        line: i + 2,
+        companyId: get('company_id'),
+        propertyName: get('property_name'),
+        city: get('city'),
+        address: get('address'),
+        unitName: get('unit_name'),
+        unitType: get('unit_type'),
+        maxGuests: Number(get('max_guests') || '0'),
+        baseRateMinor: Number(get('base_rate_minor') || '0'),
+        currency: get('currency') || 'GHS',
+        bookingMode: (get('booking_mode') || 'instant') as 'instant' | 'request',
+        status: (get('status') || 'active') as any,
+      };
+    });
+    for (const row of parsed) {
+      if (!row.propertyName || !row.unitName || !row.unitType || row.maxGuests < 1) {
+        report.errors.push(`Line ${row.line}: invalid required fields`);
+        continue;
+      }
+      report.items.push({
+        line: row.line,
+        propertyName: row.propertyName,
+        unitName: row.unitName,
+        action: 'create',
+      });
+    }
+    if (dryRun || report.errors.length) return report;
+    return withTenant(this.db, tenantId, async (tx) => {
+      const propCache = new Map<string, string>();
+      for (const row of parsed) {
+        if (!row.propertyName || !row.unitName || !row.unitType || row.maxGuests < 1) continue;
+        let propertyId = propCache.get(row.propertyName);
+        if (!propertyId) {
+          const existing = await (tx as any).property.findFirst({
+            where: { tenantId, name: row.propertyName },
+          });
+          if (existing) {
+            propertyId = existing.id;
+          } else {
+            const companyId =
+              row.companyId ||
+              (await (tx as any).company.findFirst({ where: { tenantId }, select: { id: true } }))
+                ?.id;
+            if (!companyId) {
+              report.errors.push(`Line ${row.line}: no company found`);
+              continue;
+            }
+            const p = await (tx as any).property.create({
+              data: {
+                id: randomUUID(),
+                tenantId,
+                companyId,
+                name: row.propertyName,
+                city: row.city || null,
+                address: row.address || null,
+                checkInTime: new Date('1970-01-01T14:00:00Z'),
+                checkOutTime: new Date('1970-01-01T11:00:00Z'),
+              },
+            });
+            propertyId = p.id;
+            report.createdProperties++;
+            await this.audit.record(tx, {
+              tenantId,
+              actorId,
+              action: 'property.created',
+              entity: 'property',
+              entityId: p.id,
+              after: { name: p.name },
+            });
+            await this.outbox.enqueue(tx, {
+              tenantId,
+              type: 'property.created',
+              payload: { propertyId: p.id, source: 'csv_import' },
+            });
+          }
+          propCache.set(row.propertyName, propertyId as string);
+        }
+        const existingUnit = await (tx as any).unit.findFirst({
+          where: { propertyId, name: row.unitName },
+        });
+        if (existingUnit) continue;
+        const u = await (tx as any).unit.create({
+          data: {
+            id: randomUUID(),
+            tenantId,
+            propertyId,
+            name: row.unitName,
+            unitType: row.unitType,
+            maxGuests: row.maxGuests,
+            includedGuests: Math.min(2, row.maxGuests),
+            baseRateMinor: BigInt(row.baseRateMinor),
+            currency: row.currency,
+            bookingMode: row.bookingMode,
+            status: row.status,
+            amenities: [],
+          },
+        });
+        report.createdUnits++;
+        await this.audit.record(tx, {
+          tenantId,
+          actorId,
+          action: 'unit.created',
+          entity: 'unit',
+          entityId: u.id,
+          after: { name: u.name, propertyId },
+        });
+        await this.outbox.enqueue(tx, {
+          tenantId,
+          type: 'unit.created',
+          payload: { unitId: u.id, propertyId, source: 'csv_import' },
+        });
+      }
+      return report;
+    });
+  }
 }

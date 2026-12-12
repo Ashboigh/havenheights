@@ -13,6 +13,7 @@ import {
   createPhotoUploadSchema,
   createPropertySchema,
   createUnitSchema,
+  importCsvSchema,
   reorderPhotosSchema,
   updatePropertySchema,
   updateUnitSchema,
@@ -41,6 +42,15 @@ export class CatalogController {
       'security',
       'breakfast',
     ];
+  }
+
+  @Post('imports/properties-units')
+  @RequirePermission('property:manage')
+  importPropertiesUnits(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(importCsvSchema)) body: { csv: string; dryRun: boolean },
+  ) {
+    return this.catalog.importPropertiesUnitsCsv(auth.tenantId, auth.userId, body.csv, body.dryRun);
   }
 
   @Get('properties')

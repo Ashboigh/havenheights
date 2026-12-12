@@ -61,3 +61,8 @@ export const confirmPhotoSchema = z.object({
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),
 });
+
+export const importCsvSchema = z.object({
+  csv: z.string().min(1),
+  dryRun: z.boolean().default(true),
+});
